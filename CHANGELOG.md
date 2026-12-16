@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.0.2.2 — 2026-12-16
+
+- Visible scan mode cards, mode-specific start action and advanced exclusions/confirmations.
+- Bottom-right activity notifications with loading, scan progress and completion, queue outcomes, fading success/info, longer warnings and dismissible errors; repeat-action guards and quiet background polling.
+- Saved rescan modes and exclusion counts; expandable grouping of possible alternate APFS path histories without modifying the catalog.
+- Owner reports availability refresh works; repeated Intenso exFAT smart scan shows 60 reused files and zero errors. Remaining local acceptance is open.
+- Linux: 32/32 Python regression tests and 6/6 dependency-free JavaScript behavior checks passed. Browser smoke extended but Chromium executable unavailable; visual Mac acceptance pending.
+- No database or media changes, FCPXML import or development automation.
+
 ## v0.0.2.1 — 2026-12-16
 
 Stability update after owner-reported archive scan and reconnection issues.

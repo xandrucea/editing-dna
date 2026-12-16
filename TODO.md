@@ -1,6 +1,6 @@
 # Editing DNA — central project roadmap
 
-**Plan v1.3 · 2026-12-16 · Public English edition · v0.0.2.1 stability update implemented and Linux-tested; local acceptance pending.**
+**Plan v1.3 · 2026-12-16 · Public English edition · v0.0.2.2 interaction update implemented; remaining local acceptance pending.**
 
 This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement. Maintain only this TODO as the authoritative development plan.
 
@@ -72,6 +72,18 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 - [x] 32/32 automated Linux regression tests for migration, preserved relationships/conflicts, same-file proof, simulated reconnection, partition UUID parsing, queue persistence, scan scopes and retry.
 - [ ] **Local acceptance:** stop v0.0.2, update without deleting SQLite, confirm local pre-v2 backup, verify observed duplicate pairs and archive counts; reconnect the previously problematic drive and check automatic/manual status without rescan. Test read-only NTFS, queue, scan options and retry. Review any unresolved aliases. Real macOS and browser behavior not yet verified by the assistant.
 - **Scope:** no FCPXML parsing, audio matching, drag-and-drop or Cut Replay execution in this stability release. Historical scan sources may remain visible as alias history.
+
+- **Owner follow-up:** automatic media availability refresh works; Intenso (exFAT) displayed online with UUID identity. Screenshot of a repeated smart scan shows 60 reused files and zero errors. Full archive alias verification, read-only NTFS, queued addition and metadata retry remain open. The mode selector was too hidden and actions lacked clear feedback.
+
+### v0.0.2.2 — Interaction and usability
+
+- [x] Always-visible scan mode cards with descriptions and a mode-specific action label; advanced exclusions and required confirmations remain available.
+- [x] Non-blocking bottom-right notifications for manual operations, loading, errors, scan progress/completion and queued work. Success/info dismiss after four seconds; warnings after nine; errors stay until dismissed (bounded recent history). No routine polling notifications.
+- [x] In-flight action guards, spinner/busy feedback, and disabled scan starts during active scans; preserve file-add queue access.
+- [x] Drive source rows show saved scan mode and exclusion count; visually group possible APFS alternate path history on the same volume, retaining both individual paths and scan results. No catalog changes or inferred media merges.
+- [x] Python regressions and dependency-free JavaScript behavior tests; optional browser smoke test extended.
+- [ ] **Local acceptance:** verify visible modes, scan and refresh feedback, fade/dismiss, guarded repeat clicks, queue completion, drive history expansion and responsive layout in Safari/Chrome. Browser executable unavailable in test environment; local visual verification required.
+- **Scope:** UI only; no new DB migration, media matching, FCPXML parsing or automation.
 
 ### v0.0.3 — FCPXML import and relinking
 
@@ -209,4 +221,4 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 
 ## 7. Prompt for next iteration
 
-> Use the central plan v1.3 and the current GitHub code v0.0.2.1. Confirm outstanding local acceptance of v0.0.2.1 before continuing. Then implement only v0.0.3: read-only FCPXML import, version handling, archive candidate search and explicit relinking status. Never overwrite source XML or edit Final Cut libraries directly. Do not advance audio matching, drag-and-drop or FCPXML export. Maintain TODO, README, CHANGELOG and Git; original media read-only. Deliver regression tests, local test instructions and unresolved issues. No daily automation.
+> Use the central plan v1.3 and the current GitHub code v0.0.2.2. Confirm outstanding local acceptance of v0.0.2.1 and v0.0.2.2 before continuing. Then implement only v0.0.3: read-only FCPXML import, version handling, archive candidate search and explicit relinking status. Never overwrite source XML or edit Final Cut libraries directly. Do not advance audio matching, drag-and-drop or FCPXML export. Maintain TODO, README, CHANGELOG and Git; original media read-only. Deliver regression tests, local test instructions and unresolved issues. No daily automation.

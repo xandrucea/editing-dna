@@ -4,7 +4,7 @@
 
 Editing DNA is a macOS-oriented project for filmmakers who work with scattered archives, camera footage, external microphones and screen recordings. It aims to turn raw media into editable projects for Final Cut Pro without changing the source files.
 
-**Current version: v0.0.2.1 · Media archive stability.** Media management is working; matching and automatic editing are not yet implemented.
+**Current version: v0.0.2.2 · Interaction and usability.** Media management is working; matching and automatic editing are not yet implemented.
 
 ## What works today
 
@@ -24,6 +24,7 @@ Editing DNA is a macOS-oriented project for filmmakers who work with scattered a
 | 0.0.1 | Local media inspector |
 | 0.0.2 | Persistent catalog, external drives, light UI, flexible relationship schema |
 | 0.0.2.1 | Safe archive migration, drive reconnection, scan modes, queue, diagnostics |
+| 0.0.2.2 | Visible scan modes, action feedback, grouped scan history |
 | 0.0.3–0.0.5 | FCPXML import/relinking, DJI audio matching, screen recordings and sessions |
 | 0.0.6–0.1.0 | Project assembly, operation history, FCPXML export and proxy workflow |
 | 0.2 | Motion/stillness analysis, Cut Replay and feedback archive |
@@ -55,7 +56,7 @@ For future updates, stop the server, run `git pull --ff-only` from the cloned fo
 ## Using the archive
 
 1. **Archive → Choose file** (macOS), or paste an absolute path and click **Add file**. A file only enters the archive after explicit addition. During a scan, it is queued locally and processed after the scan; recent queue results are visible.
-2. **Scan folder** opens the macOS picker, or use the path field to scan a chosen folder or drive. Scan a small folder first. Cancel or pause at a file boundary; completed entries remain stored. A new scan after interruption reuses unchanged metadata. A scan still walks directory entries. Open **Scan options**: Smart scan skips common system/application folders; Selected folder permits a broader walk within the chosen folder; Deep scan includes private/hidden directories only after confirmation. All modes still skip known caches, symlinks, package contents, app data and other mounted devices. Enter excluded subfolders one per line, relative to the selected root. Whole-volume scans require explicit confirmation.
+2. **Choose folder** opens the macOS picker, or use the path field to scan a chosen folder or drive. Scan a small folder first. Cancel or pause at a file boundary; completed entries remain stored. A new scan after interruption reuses unchanged metadata. A scan still walks directory entries. Choose one of the visible scan mode cards: Smart scan skips common system/application folders; Selected folder permits a broader walk within the chosen folder; Deep scan includes private/hidden directories only after confirmation. All modes still skip known caches, symlinks, package contents, app data and other mounted devices. Open **Exclusions & confirmations**. Enter excluded subfolders one per line, relative to the selected root. Whole-volume scans require explicit confirmation.
 3. Search, switch between List/Grid, choose a drive or type, filter metadata errors, or filter by file modification dates (UTC, not recording time). A screen-recording candidate is based on name, not confirmed content.
 4. Select an entry to see its metadata in the right inspector. Cataloged XML and packages have no imported timeline or track metadata. Select an error row to see a specific FFprobe diagnostic, then **Retry metadata** (queued if a scan is running).
 5. Under **Drives**, availability refreshes automatically (usually within 15–20 seconds when idle), or click **Refresh availability**. Known filesystem/partition UUIDs reconnect even at a new mount path without reindexing. A weaker fallback (mount path/device/inode/birth time) cannot prove identity across every reconnect. If the signature changes, select the mounted root in **Reconnect drive** and confirm it is the same physical drive; up to 12 existing sample paths and their size/mtime must match. Never use a backup/copy for this operation. If the drive already has a separate catalog, the application refuses to merge it. Ambiguous identities remain offline. Missing status is based on complete source scans, not live per-file monitoring.
@@ -74,6 +75,17 @@ On Linux the database defaults to `$XDG_DATA_HOME/editing-dna/catalog.sqlite3` (
 **Updating from v0.0.2:** stop the old server first. On first startup, schema v1 is backed up using SQLite's backup API to `catalog.sqlite3.before-v2` (numbered suffix if the filename exists), then migrated to v2. Keep the backup private and do not delete the existing database. Proven live APFS aliases are normalized/merged without decoding media; old IDs and relationship references are preserved, and historical sources may remain as alias history. Unverified or conflicting records stay separate. Review repair results in Drives. Do not downgrade against the migrated database.
 
 The catalog stores references, size, timestamps and FFprobe metadata. Original files are read-only; the OS may update access times. Directory walks skip symlinks, known cache/media directories and the contents of FCP packages; hidden and private application folders depend on the selected scan mode. Scan only explicitly selected paths, not all connected media. No file uploads, transcoding, analysis, remote service or AI API. The server binds to loopback only; do not expose it publicly.
+
+## Local acceptance test for v0.0.2.2
+
+Stop the old server, pull the update and start again. No additional database migration or archive rescan is needed for this UI release.
+
+- Choose each visible mode and check the start button label; confirm deep and whole-volume scans still require explicit approval.
+- Start a small scan. Check the bottom-right running notification, result and four-second fade. Pause/resume/cancel if the scan lasts long enough; verify a second scan cannot start concurrently.
+- Refresh drive availability and add a single file. Repeated clicks must not perform the same in-flight action twice. Errors remain until dismissed; warnings expire after nine seconds.
+- Verify queued work completion/failure notifications and that automatic unchanged background refreshes stay quiet.
+- In Drives, verify the saved mode and exclusion count. Expand any grouped possible macOS path records: both separate source rows and results remain accessible. Grouping is presentation-only.
+- Run the dependency-free UI behavior tests with `node tests/test_ui.js`. The optional Playwright browser smoke test is described below; visual browser acceptance requires an installed browser.
 
 ## Local acceptance test for v0.0.2.1
 

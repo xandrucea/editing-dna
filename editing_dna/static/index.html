@@ -7,7 +7,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2.1</span></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2.2</span></div>
   <div class="top-actions"><span class="local"><span class="dot"></span> Local · Originals read-only</span><button id="theme" class="quiet" type="button" aria-label="Toggle dark mode">Dark mode</button><button id="toggle-inspector" class="quiet" type="button" aria-expanded="true">Hide inspector</button></div>
 </header>
 <div id="layout" class="layout">
@@ -26,10 +26,14 @@
   <main>
     <section id="workspace-archive" class="workspace">
       <div class="heading"><div><h1>Archive</h1><p class="muted">Your local recordings, indexed without moving or copying files.</p></div><div class="actions"><button id="add-native" class="secondary" type="button" disabled>Choose file</button><button id="scan-native" class="primary" type="button" disabled>Scan folder</button></div></div>
-      <form id="archive-form" class="path-form panel"><label for="archive-path">File or folder path</label><div class="path-row"><input id="archive-path" placeholder="/Volumes/Media/Footage" spellcheck="false" required><button class="secondary" id="add-path" type="button">Add file</button><button class="primary" type="submit">Scan folder</button></div>
-        <details class="scan-options"><summary>Scan options</summary>
-          <div class="scan-fields"><label>Mode<select id="scan-mode"><option value="smart">Smart scan (recommended)</option><option value="folder">Selected folder</option><option value="deep">Deep scan</option></select></label>
-          <label>Exclude subfolders (one relative path per line)<textarea id="scan-exclusions" rows="3" placeholder="Backups/Cache"></textarea></label></div>
+      <form id="archive-form" class="path-form panel"><label for="archive-path">File or folder path</label><div class="path-row"><input id="archive-path" placeholder="/Volumes/Media/Footage" spellcheck="false" required><button class="secondary" id="add-path" type="button">Add file</button><button class="primary" id="scan-path-button" type="submit">Start smart scan</button></div>
+        <fieldset class="scan-mode-picker"><legend>Scan mode</legend>
+          <label class="mode-card"><input type="radio" name="scan-mode" value="smart" checked><span><strong>Smart scan</strong><small>Recommended · skips common system and application folders.</small></span></label>
+          <label class="mode-card"><input type="radio" name="scan-mode" value="folder"><span><strong>Selected folder</strong><small>Broader search inside the chosen folder.</small></span></label>
+          <label class="mode-card"><input type="radio" name="scan-mode" value="deep"><span><strong>Deep scan</strong><small>Includes private and hidden folders; confirmation required.</small></span></label>
+        </fieldset>
+        <details class="scan-options" id="scan-options"><summary>Exclusions &amp; confirmations</summary>
+          <div class="scan-fields"><label>Exclude subfolders (one relative path per line)<textarea id="scan-exclusions" rows="3" placeholder="Backups/Cache"></textarea></label></div>
           <label class="check-line"><input id="confirm-root" type="checkbox">Allow scanning an entire volume</label>
           <label class="check-line"><input id="confirm-deep" type="checkbox">I understand a deep scan can include private application files</label>
           <p class="muted small">All modes respect volume boundaries, symlinks, known caches, Final Cut package contents and the app data folder.</p>
@@ -60,7 +64,7 @@
     </section>
     <section id="workspace-matches" class="workspace" hidden><div class="heading"><div><h1>Matches</h1><p class="muted">Media relationship foundations are being prepared.</p></div></div><div class="panel empty"><h2>Coming in v0.0.4</h2><p class="muted">Automatic audio matching and synchronization are not implemented yet.</p></div></section>
     <section id="workspace-projects" class="workspace" hidden><div class="heading"><div><h1>Projects</h1><p class="muted">The project workflow will be added in later versions.</p></div></div><div class="panel empty"><h2>Coming in v0.0.6</h2><p class="muted">Project assembly and the timeline are not implemented yet.</p></div></section>
-    <div id="message" role="status" aria-live="polite"></div>
+    <div id="message" hidden></div>
   </main>
   <aside id="inspector-panel" class="inspector">
     <div class="inspector-head"><h2>Inspector</h2><span id="selection-status" class="muted small">No selection</span></div>
@@ -75,5 +79,6 @@
     </section>
   </aside>
 </div>
+<div id="notifications" class="notifications" role="region" aria-label="Activity notifications"></div>
 </body>
 </html>
