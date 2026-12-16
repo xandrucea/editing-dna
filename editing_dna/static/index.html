@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editing DNA · Medieninspektor</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.1</span></div>
+  <div class="local"><span class="dot"></span> Lokal · Nur Lesezugriff</div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="section-label">Werkzeuge</div>
+    <div class="nav active"><span aria-hidden="true">▤</span> Medieninspektor</div>
+    <div class="section-label spaced">Testmaterial</div>
+    <div id="samples" class="samples"><p class="muted small">Wird geladen …</p></div>
+    <div class="sidebar-bottom"><span class="section-label">Umgebung</span><div id="dependency"><span class="muted small">Wird geprüft …</span></div></div>
+  </aside>
+  <main>
+    <div class="heading"><div><p class="eyebrow">VERSION 0.0.1</p><h1>Medieninspektor</h1><p class="muted">Technische Informationen einer lokalen Video- oder Audiodatei auslesen.</p></div></div>
+    <section class="panel source" aria-labelledby="source-header">
+      <div class="panel-head"><h2 id="source-header">Quelldatei</h2><button id="native" class="primary" type="button" disabled>Datei auswählen</button></div>
+      <form id="file-form"><label for="path">Absoluter Dateipfad</label><div class="path-row"><input id="path" autocomplete="off" spellcheck="false" placeholder="/Volumes/Filmarchiv/Aufnahmen/IMG_0001.MOV" required><button id="inspect" type="submit" class="secondary" disabled>Untersuchen</button></div></form>
+      <p class="small muted">Tipp: Im Finder eine Datei markieren, ⌥⌘C drücken und den Pfad hier einfügen. Dateien werden nicht hochgeladen oder geändert.</p>
+      <div id="message" role="status" aria-live="polite"></div>
+    </section>
+    <section id="empty" class="panel empty"><div class="empty-icon" aria-hidden="true">▱</div><h2>Noch keine Datei ausgewählt</h2><p class="muted">Wähle eine Aufnahme oder ein Beispiel aus der Seitenleiste.</p></section>
+    <section id="result" hidden aria-label="Medieninformationen">
+      <div class="file-title"><div><div class="eyebrow" id="kind"></div><h2 id="filename"></h2><p class="muted small break" id="filepath"></p></div><span class="tag">Gelesen</span></div>
+      <div class="metrics" id="metrics"></div>
+      <section class="panel"><div class="panel-head"><h2>Spuren</h2><span class="muted small" id="track-count"></span></div><div id="tracks"></div></section>
+      <section class="panel"><div class="panel-head"><h2>Zeitangaben</h2></div><p class="muted small">Originalwerte mit Herkunft. Keine automatische Zeitkorrektur.</p><div id="times"></div></section>
+      <details class="panel"><summary>Container- und Spurmetadaten (JSON)</summary><pre id="raw"></pre></details>
+    </section>
+    <details class="panel environment"><summary>System und Abhängigkeiten</summary><div id="environment"></div></details>
+    <footer>Editing DNA · Lokaler Prototyp · Kein Archivscan, keine Schnittoperationen</footer>
+  </main>
+</div>
+</body>
+</html>
