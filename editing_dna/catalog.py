@@ -8,12 +8,14 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from .media import MEDIA_EXTENSIONS, MediaError, inspect_media
-from .volumes import identify
+from .volumes import identify, canonical_path, mounted_volumes
+from .migration import V2, backup_database, merge_file
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PACKAGE_EXTENSIONS = {".fcpbundle", ".fcpxmld"}
 XML_EXTENSIONS = {".xml", ".fcpxml"}
 AUDIO_EXTENSIONS = {".wav", ".aif", ".aiff", ".mp3", ".m4a", ".aac", ".flac", ".ogg"}
+SMART_SKIP = {"library", "system", "applications", "private", "usr", "bin", "sbin", "dev", "cores", "opt", "var", "messages", "mail", "containers", "group containers", "application support", "photos library.photoslibrary"}
 SKIP_DIRS = {"cache", "caches", "render files", "transcoded media", "proxy media",
              "optimized media", "original media", "__pycache__", "node_modules"}
 SCHEMA = """
@@ -117,15 +119,24 @@ def default_database():
 
 
 class Catalog:
-    def __init__(self, path, volume_provider=identify, probe=inspect_media, fixtures=None):
+    def __init__(self, path, volume_provider=identify, probe=inspect_media, fixtures=None,
+                 discover=mounted_volumes, normalize=canonical_path):
         self.path = Path(path).expanduser().resolve()
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         if not self.path.exists():
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             os.close(fd)
         self.volume_provider = volume_provider
+        self.discover = discover
+        self.normalize = normalize
+        self.refresh_lock = threading.Lock()
+        self.maintenance_stop = threading.Event()
+        self.maintenance_worker = None
         self.probe = probe
         self.fixtures = Path(fixtures).resolve() if fixtures else None
+        if self.fixtures and self.fixtures.exists():
+            self.fixtures = self.normalize(self.fixtures)
+        self.data_folder = self.normalize(self.path.parent)
         self.scan_lock = threading.Lock()
         self.job_lock = threading.Lock()
         self.job = None
@@ -133,8 +144,10 @@ class Catalog:
         self.pause_event = threading.Event()
         self.worker = None
         self.migrate()
+        self.repair_aliases()
         with self.db() as db:
             db.execute("UPDATE scan_runs SET status='interrupted',finished_at=? WHERE status IN ('running','paused')", (now(),))
+            db.execute("UPDATE pending_actions SET status='queued' WHERE status='running'")
 
     @contextmanager
     def db(self):
@@ -152,7 +165,10 @@ class Catalog:
             db.execute("PRAGMA journal_mode=WAL")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
-                db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + f"\nPRAGMA user_version={SCHEMA_VERSION}; COMMIT;")
+                db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + V2 + f"\nPRAGMA user_version={SCHEMA_VERSION}; COMMIT;")
+            elif version == 1:
+                backup_database(db,self.path)
+                db.executescript("BEGIN IMMEDIATE;\n"+V2+f"\nPRAGMA user_version={SCHEMA_VERSION}; COMMIT;")
             elif version != SCHEMA_VERSION:
                 raise CatalogError("This database uses an unsupported schema version. Do not overwrite it.")
 
@@ -163,10 +179,10 @@ class Catalog:
             p = Path(value).expanduser()
             if not p.is_absolute():
                 raise CatalogError("Enter an absolute path.")
-            p = p.resolve(strict=True)
+            p = self.normalize(p)
             if self.fixtures and (p == self.fixtures or self.fixtures in p.parents):
                 raise CatalogError("Synthetic samples stay separate from the archive.")
-            if p == self.path or self.path.parent in p.parents:
+            if p == self.path or p == self.data_folder or self.data_folder in p.parents:
                 raise CatalogError("The application's data folder is not a media source.")
             return p
         except (ValueError, OSError, RuntimeError) as err:
@@ -177,29 +193,149 @@ class Catalog:
         root = Path(volume.root)
         relative = str(path.relative_to(root))
         with self.db() as db:
-            row = db.execute("SELECT id FROM volumes WHERE identity_key=?", (volume.key,)).fetchone()
+            existing = db.execute("SELECT * FROM volumes WHERE identity_key=?", (volume.key,)).fetchone()
+            if existing and existing["root"]!=str(root):
+                try:
+                    other=self.volume_provider(Path(existing["root"]))
+                    if other.key==volume.key and Path(other.root)!=root:
+                        raise CatalogError("Two mounted volumes report the same identity; no automatic merge.")
+                except (OSError,ValueError,RuntimeError):
+                    pass
+            row = existing
+            if not row:
+                matches = [r for key in volume.legacy_keys for r in
+                           db.execute("SELECT id FROM volumes WHERE identity_key=?", (key,))]
+                if len({r["id"] for r in matches}) == 1:
+                    row = matches[0]
+                    db.execute("UPDATE volumes SET identity_key=?,identity_type=? WHERE id=?",
+                               (volume.key,volume.identity_type,row["id"]))
             ident = row["id"] if row else uid()
+            db.execute("DELETE FROM volume_aliases WHERE old_id=?",(ident,))
             db.execute("UPDATE volumes SET online=0 WHERE root=? AND identity_key<>?", (str(root), volume.key))
             db.execute("""INSERT INTO volumes VALUES(?,?,?,?,?,?,1,NULL,?)
                 ON CONFLICT(identity_key) DO UPDATE SET root=excluded.root,label=excluded.label,
-                filesystem=excluded.filesystem,online=1,last_checked=excluded.last_checked""",
+                identity_type=excluded.identity_type,filesystem=excluded.filesystem,online=1,last_checked=excluded.last_checked""",
                        (ident, volume.key, volume.name, str(root), volume.identity_type, volume.filesystem, now()))
         return ident, root, relative
 
     def refresh_volumes(self):
-        with self.db() as db:
-            rows = db.execute("SELECT * FROM volumes").fetchall()
-        for row in rows:
-            root = Path(row["root"])
-            online = False
-            try:
-                current = self.volume_provider(root)
-                online = (current.key == row["identity_key"] and Path(current.root) == root)
-            except (OSError, ValueError, RuntimeError):
-                pass
+        # Serialize refreshes. Do not recatalog disk contents.
+        with self.refresh_lock:
             with self.db() as db:
-                db.execute("UPDATE volumes SET online=?,last_checked=? WHERE id=?", (int(online), now(), row["id"]))
+                rows = db.execute("SELECT * FROM volumes WHERE id NOT IN (SELECT old_id FROM volume_aliases)").fetchall()
+            candidates = self.discover() if rows else []
+            by_root = {str(v.root):v for v in candidates}
+            for row in rows:
+                root = Path(row["root"])
+                if str(root) not in by_root:
+                    try:
+                        current = self.volume_provider(root)
+                        if Path(current.root) == root:
+                            by_root[str(root)]=current
+                    except (OSError, ValueError, RuntimeError):
+                        pass
+            for row in rows:
+                matches=[v for v in by_root.values() if row["identity_key"] in (v.key,*v.legacy_keys)]
+                # Ambiguous cloned UUIDs are not silently attached.
+                match = matches[0] if len(matches)==1 else None
+                with self.db() as db:
+                    if match and not db.execute("SELECT 1 FROM volumes WHERE identity_key=? AND id<>?",(match.key,row["id"])).fetchone():
+                        db.execute("""UPDATE volumes SET root=?,label=?,identity_key=?,identity_type=?,filesystem=?,online=1,last_checked=? WHERE id=?""",
+                                   (str(match.root),match.name,match.key,match.identity_type,match.filesystem,now(),row["id"]))
+                    else:
+                        db.execute("UPDATE volumes SET online=0,last_checked=? WHERE id=?",(now(),row["id"]))
         return self.volumes()
+
+    def repair_aliases(self):
+        """Consolidate only live, stat-proven alternate paths; leave unresolved data intact."""
+        with self.db() as db:
+            rows = db.execute("""SELECT f.*,v.root FROM files f JOIN volumes v ON f.volume_id=v.id
+                              WHERE v.root NOT LIKE '/Volumes/%' AND v.root NOT LIKE '/System/Volumes/Data%'""").fetchall()
+        targets = {}
+        migrated_volumes={}
+        moved=merged=unresolved=0
+        for row in rows:
+            old=Path(row["root"])/row["relative_path"]
+            try:
+                new=self.normalize(old)
+                if old==new or not os.path.samefile(old,new):
+                    continue
+                st=new.stat()
+                if (st.st_size,st.st_mtime_ns)!=(row["size_bytes"],row["mtime_ns"]):
+                    unresolved+=1
+                    continue
+                cache_key=(row["volume_id"],st.st_dev)
+                if cache_key not in targets:
+                    targets[cache_key]=self.volume_for(new)[:2]
+                vid,root=targets[cache_key]
+                rel=str(new.relative_to(root))
+                with self.db() as db:
+                    current=db.execute("SELECT * FROM files WHERE id=?",(row["id"],)).fetchone()
+                    if not current:
+                        continue
+                    target=db.execute("SELECT * FROM files WHERE volume_id=? AND relative_path=?",(vid,rel)).fetchone()
+                    if target and target["id"]!=current["id"]:
+                        if (target["size_bytes"],target["mtime_ns"])!=(st.st_size,st.st_mtime_ns):
+                            unresolved+=1
+                        elif merge_file(db,target,current,old,now()):
+                            merged+=1
+                            migrated_volumes.setdefault(current["volume_id"],set()).add(vid)
+                        else:
+                            unresolved+=1
+                    elif current["volume_id"]!=vid or current["relative_path"]!=rel:
+                        db.execute("UPDATE files SET volume_id=?,relative_path=?,name=? WHERE id=?",(vid,rel,new.name,current["id"]))
+                        moved+=1
+                        migrated_volumes.setdefault(current["volume_id"],set()).add(vid)
+            except (OSError,ValueError,RuntimeError,CatalogError):
+                continue
+        if moved or merged or unresolved:
+            with self.db() as db:
+                for old,targets_for_old in migrated_volumes.items():
+                    if len(targets_for_old)!=1:
+                        continue
+                    target=next(iter(targets_for_old))
+                    if old!=target and not db.execute("SELECT 1 FROM files WHERE volume_id=?",(old,)).fetchone():
+                        db.execute("INSERT OR REPLACE INTO volume_aliases VALUES(?,?,?)",(old,target,now()))
+                        db.execute("UPDATE volumes SET online=0 WHERE id=?",(old,))
+                db.execute("INSERT INTO repair_events VALUES(?,?,?)",(uid(),now(),f"APFS alias repair: {moved} normalized, {merged} merged, {unresolved} unresolved. Original scan history retained."))
+
+    def reconnect(self, ident, value, confirm=False):
+        if confirm is not True:
+            raise CatalogError("Confirm that this is the same physical drive, not a backup or copy.")
+        if not self.scan_lock.acquire(False):
+            raise CatalogError("Wait until the current scan finishes.")
+        try:
+            path=self.path_for(value)
+            v=self.volume_provider(path)
+            if path!=v.root:
+                raise CatalogError("Select the root of the reconnected drive.")
+            with self.db() as db:
+                old=db.execute("SELECT * FROM volumes WHERE id=?",(ident,)).fetchone()
+                if not old or old["online"] or old["identity_type"]!="fallback" or db.execute("SELECT 1 FROM volume_aliases WHERE old_id=?",(ident,)).fetchone():
+                    raise CatalogError("Only offline volumes with a weak identity can be manually reconnected.")
+                if db.execute("SELECT 1 FROM volumes WHERE identity_key=? AND id<>?",(v.key,ident)).fetchone():
+                    raise CatalogError("This drive already has a separate catalog. No entries were merged.")
+                rows=db.execute("SELECT * FROM files WHERE volume_id=? AND present=1 AND probe_state='ready' ORDER BY relative_path LIMIT 12",(ident,)).fetchall()
+                if not rows:
+                    raise CatalogError("No previous media metadata available to validate this drive.")
+                for row in rows:
+                    candidate=path/row["relative_path"]
+                    try:
+                        stat=candidate.stat()
+                        if candidate.is_symlink() or (stat.st_size,stat.st_mtime_ns)!=(row["size_bytes"],row["mtime_ns"]):
+                            raise OSError()
+                    except OSError:
+                        raise CatalogError("Sample paths or file metadata do not match. No catalog changes made.")
+                db.execute("UPDATE volumes SET identity_key=?,root=?,label=?,identity_type=?,filesystem=?,online=1,last_checked=? WHERE id=?",
+                           (v.key,str(v.root),v.name,v.identity_type,v.filesystem,now(),ident))
+                db.execute("INSERT INTO repair_events VALUES(?,?,?)",(uid(),now(),f"Manual drive reconnection; {len(rows)} unchanged sample file(s) verified by size and modification time."))
+            return self.volumes()
+        finally:
+            self.scan_lock.release()
+
+    def repair_report(self):
+        with self.db() as db:
+            return [dict(row) for row in db.execute("SELECT * FROM repair_events ORDER BY created_at DESC LIMIT 10")]
 
     def volumes(self):
         with self.db() as db:
@@ -208,8 +344,10 @@ class Catalog:
             for row in rows:
                 row["sources"] = [dict(x) for x in db.execute("SELECT * FROM scan_sources WHERE volume_id=? ORDER BY relative_path", (row["id"],))]
                 for source in row["sources"]:
+                    source["exclusions"]=json.loads(source["exclusions"])
                     last = db.execute("SELECT status,seen,probed,reused,errors,detail FROM scan_runs WHERE source_id=? ORDER BY started_at DESC LIMIT 1",(source["id"],)).fetchone()
                     source["latest_run"] = dict(last) if last else None
+                row["historical_alias"]=bool(db.execute("SELECT 1 FROM volume_aliases WHERE old_id=?",(row["id"],)).fetchone())
                 row.pop("identity_key", None)
         return rows
 
@@ -228,13 +366,13 @@ class Catalog:
             return "screen_candidate"
         return "video"
 
-    def record(self, path, volume_id, root, source_id=None, run_id=None):
+    def record(self, path, volume_id, root, source_id=None, run_id=None, force=False):
         rel = str(path.relative_to(root))
         st = path.stat()
         kind = self.kind_for(path)
         with self.db() as db:
             existing = db.execute("SELECT * FROM files WHERE volume_id=? AND relative_path=?", (volume_id, rel)).fetchone()
-        unchanged = bool(existing and existing["size_bytes"] == st.st_size and existing["mtime_ns"] == st.st_mtime_ns and existing["probe_state"] != "error")
+        unchanged = bool(not force and existing and existing["size_bytes"] == st.st_size and existing["mtime_ns"] == st.st_mtime_ns and existing["probe_state"] != "error")
         error = None
         metadata = None
         if unchanged:
@@ -266,59 +404,156 @@ class Catalog:
                               DO UPDATE SET last_run=excluded.last_run""", (source_id, ident, run_id))
         return ident, unchanged, state == "error"
 
-    def add(self, value):
+    def validate_file(self,value):
+        path=self.path_for(value)
+        ext=path.suffix.lower()
+        if not ((path.is_file() and ext in MEDIA_EXTENSIONS | XML_EXTENSIONS) or (path.is_dir() and ext in PACKAGE_EXTENSIONS)):
+            raise CatalogError("Choose a supported media, XML or Final Cut package.")
+        return path
+
+    def queue_action(self, action, path, key, file_id=None):
+        with self.db() as db:
+            row=db.execute("SELECT id FROM pending_actions WHERE action=? AND path=? AND volume_key=? AND status IN ('queued','running')",
+                           (action,str(path),key)).fetchone()
+            ident=row[0] if row else uid()
+            if not row:
+                db.execute("INSERT INTO pending_actions(id,action,path,file_id,volume_key,status,created_at) VALUES(?,?,?,?,?,'queued',?)",
+                           (ident,action,str(path),file_id,key,now()))
+        return {"queued":True,"queue_id":ident,"path":str(path)}
+
+    def add(self,value):
+        path=self.validate_file(value)
         if not self.scan_lock.acquire(False):
-            raise CatalogError("A scan is running. Pause or cancel it before adding files.")
+            return self.queue_action("add",path,self.volume_provider(path).key)
         try:
-            path = self.path_for(value)
-            ext = path.suffix.lower()
-            if not ((path.is_file() and ext in MEDIA_EXTENSIONS | XML_EXTENSIONS) or (path.is_dir() and ext in PACKAGE_EXTENSIONS)):
-                raise CatalogError("Choose a supported media, XML or Final Cut package.")
-            volume_id, root, _ = self.volume_for(path)
-            ident, _, _ = self.record(path, volume_id, root)
+            vid,root,_=self.volume_for(path)
+            ident,_,_=self.record(path,vid,root)
             return self.get_file(ident)
         finally:
             self.scan_lock.release()
 
-    def paths(self, root, device, errors):
+    def retry(self,ident):
+        entry=self.get_file(ident)
+        if entry["availability"]!="online":
+            raise CatalogError("Reconnect the original drive before retrying.")
+        path=self.validate_file(entry["path"])
+        v=self.volume_provider(path)
+        if self.volume_key(entry["volume_id"]) not in (v.key,*v.legacy_keys):
+            raise CatalogError("The mounted drive does not match the catalog identity.")
+        key=v.key
+        if not self.scan_lock.acquire(False):
+            return self.queue_action("retry",path,key,entry["id"])
+        try:
+            new,_,_=self.record(path,entry["volume_id"],v.root,force=True)
+            return self.get_file(new)
+        finally:
+            self.scan_lock.release()
+
+    def queue_status(self):
+        with self.db() as db:
+            rows=[dict(x) for x in db.execute("SELECT id,action,path,status,result_id,error FROM pending_actions ORDER BY created_at DESC LIMIT 25")]
+            count=db.execute("SELECT COUNT(*) FROM pending_actions WHERE status IN ('queued','running')").fetchone()[0]
+        return {"count":count,"items":rows}
+
+    def drain_queue(self):
+        # Do not contend with foreground additions when there is no queued work.
+        with self.db() as db:
+            if not db.execute("SELECT 1 FROM pending_actions WHERE status='queued' LIMIT 1").fetchone():
+                return
+        if not self.scan_lock.acquire(False):
+            return
+        try:
+            while not self.maintenance_stop.is_set():
+                with self.db() as db:
+                    row=db.execute("SELECT * FROM pending_actions WHERE status='queued' ORDER BY created_at LIMIT 1").fetchone()
+                    if not row:
+                        break
+                    db.execute("UPDATE pending_actions SET status='running' WHERE id=?",(row["id"],))
+                status,error,result="done",None,None
+                try:
+                    path=self.validate_file(row["path"])
+                    v=self.volume_provider(path)
+                    if row["volume_key"] not in (v.key,*v.legacy_keys):
+                        raise CatalogError("Source drive changed or disconnected.")
+                    if row["action"]=="retry":
+                        entry=self.get_file(row["file_id"])
+                        if self.volume_key(entry["volume_id"]) not in (v.key,*v.legacy_keys):
+                            raise CatalogError("Original drive identity changed.")
+                        vid=entry["volume_id"]
+                    else:
+                        vid,_,_=self.volume_for(path)
+                    result,_,failed=self.record(path,vid,v.root,force=row["action"]=="retry")
+                    if failed:
+                        status,error="failed",self.get_file(result)["error"]
+                except (CatalogError,MediaError,OSError,ValueError,sqlite3.Error) as err:
+                    status,error="failed",str(err)[:1600]
+                with self.db() as db:
+                    db.execute("UPDATE pending_actions SET status=?,error=?,result_id=?,finished_at=? WHERE id=?",
+                               (status,error,result,now(),row["id"]))
+        finally:
+            self.scan_lock.release()
+
+    def start_maintenance(self, interval=15):
+        if self.maintenance_worker and self.maintenance_worker.is_alive():
+            return
+        def loop():
+            while not self.maintenance_stop.is_set():
+                try:
+                    self.refresh_volumes()
+                    self.drain_queue()
+                except (OSError,sqlite3.Error,ValueError):
+                    pass
+                self.maintenance_stop.wait(interval)
+        self.maintenance_worker=threading.Thread(target=loop,daemon=True)
+        self.maintenance_worker.start()
+
+    def paths(self, root, device, errors, mode="smart", exclusions=()):
         if root.suffix.lower() in PACKAGE_EXTENSIONS:
             yield root
             return
-        stack = [root]
+        stack=[root]
+        def excluded(p):
+            return any(p==x or x in p.parents for x in exclusions)
         while stack and not self.stop_event.is_set():
-            folder = stack.pop()
+            folder=stack.pop()
             try:
                 with os.scandir(folder) as entries:
                     for entry in entries:
                         if self.stop_event.is_set():
                             return
                         self.wait_pause()
-                        p = Path(entry.path)
+                        p=Path(entry.path)
                         try:
-                            if entry.is_symlink() or entry.stat(follow_symlinks=False).st_dev != device:
+                            if entry.is_symlink() or entry.stat(follow_symlinks=False).st_dev!=device or excluded(p):
                                 continue
-                            if self.fixtures and (p == self.fixtures or self.fixtures in p.parents):
+                            if self.fixtures and (p==self.fixtures or self.fixtures in p.parents):
                                 continue
-                            if p == self.path.parent or self.path.parent in p.parents:
+                            if p==self.data_folder or self.data_folder in p.parents:
                                 continue
-                            ext = p.suffix.lower()
+                            ext=p.suffix.lower()
                             if entry.is_dir(follow_symlinks=False):
+                                name=entry.name.lower()
                                 if ext in PACKAGE_EXTENSIONS:
                                     yield p
-                                elif not entry.name.startswith(".") and entry.name.lower() not in SKIP_DIRS:
+                                elif name in SKIP_DIRS or (mode!="deep" and name.startswith(".")):
+                                    continue
+                                elif mode=="smart" and (name in SMART_SKIP or name.endswith((".photoslibrary",".app",".photolibrary"))):
+                                    continue
+                                else:
                                     stack.append(p)
                             elif entry.is_file(follow_symlinks=False) and ext in MEDIA_EXTENSIONS | XML_EXTENSIONS:
-                                yield p
+                                if mode=="deep" or not entry.name.startswith("."):
+                                    yield p
                         except OSError:
-                            errors[0] += 1
+                            errors[0]+=1
             except OSError:
-                errors[0] += 1
+                errors[0]+=1
 
     def wait_pause(self):
         while self.pause_event.is_set() and not self.stop_event.wait(.2):
             pass
 
-    def scan_start(self, value):
+    def scan_start(self, value, mode="smart", exclusions=None, confirm_root=False, confirm_deep=False):
         if not self.scan_lock.acquire(False):
             raise CatalogError("A scan is already running.")
         try:
@@ -327,18 +562,39 @@ class Catalog:
                 raise CatalogError("Choose a folder or volume to scan.")
             if any(parent.suffix.lower() in PACKAGE_EXTENSIONS for parent in path.parents):
                 raise CatalogError("Package contents are not scanned in this version. Select the package itself.")
+            if mode not in {"folder","smart","deep"}:
+                raise CatalogError("Choose a valid scan mode.")
+            v=self.volume_provider(path)
+            if path==v.root and confirm_root is not True:
+                raise CatalogError("Whole-volume scan requires explicit confirmation.")
+            if mode=="deep" and confirm_deep is not True:
+                raise CatalogError("Deep scan may include private application files; explicit confirmation is required.")
+            exclusions=exclusions or []
+            if not isinstance(exclusions,list) or len(exclusions)>100:
+                raise CatalogError("Choose at most 100 exclusion paths.")
+            excluded=[]
+            for item in exclusions:
+                if not isinstance(item,str) or not item.strip():
+                    raise CatalogError("Exclusions must be nonempty folder paths.")
+                candidate=Path(item).expanduser()
+                if not candidate.is_absolute():
+                    candidate=path/candidate
+                candidate=self.normalize(candidate) if candidate.exists() else candidate.resolve()
+                if path not in candidate.parents or candidate==path:
+                    raise CatalogError("Exclusions must be inside the selected scan folder.")
+                excluded.append(candidate)
             vid, root, rel = self.volume_for(path)
             with self.db() as db:
                 row = db.execute("SELECT id FROM scan_sources WHERE volume_id=? AND relative_path=?", (vid,rel)).fetchone()
                 sid = row["id"] if row else uid()
-                db.execute("INSERT OR IGNORE INTO scan_sources VALUES(?,?,?,NULL)", (sid,vid,rel))
+                db.execute("INSERT INTO scan_sources(id,volume_id,relative_path,mode,exclusions) VALUES(?,?,?,?,?) ON CONFLICT(volume_id,relative_path) DO UPDATE SET mode=excluded.mode,exclusions=excluded.exclusions", (sid,vid,rel,mode,json.dumps([str(x.relative_to(path)) for x in excluded])))
                 rid = uid()
                 db.execute("INSERT INTO scan_runs(id,source_id,started_at,status) VALUES(?,?,?,?)",(rid,sid,now(),"running"))
             self.stop_event.clear()
             self.pause_event.clear()
             with self.job_lock:
-                self.job = {"id":rid,"status":"running","path":str(path),"seen":0,"probed":0,"reused":0,"errors":0,"detail":""}
-            self.worker = threading.Thread(target=self.scan_work,args=(path,vid,root,sid,rid),daemon=True)
+                self.job = {"id":rid,"status":"running","path":str(path),"seen":0,"probed":0,"reused":0,"errors":0,"detail":"","mode":mode}
+            self.worker = threading.Thread(target=self.scan_work,args=(path,vid,root,sid,rid,mode,excluded),daemon=True)
             self.worker.start()
             return self.scan_status()
         except BaseException:
@@ -365,13 +621,13 @@ class Catalog:
                 self.job["status"]="cancelling"
             return dict(self.job)
 
-    def scan_work(self, path, vid, root, sid, rid):
+    def scan_work(self, path, vid, root, sid, rid, mode="smart", exclusions=()):
         errors = [0]
         status = "completed"
         detail = ""
         try:
             device = path.stat().st_dev
-            for p in self.paths(path,device,errors):
+            for p in self.paths(path,device,errors,mode,exclusions):
                 self.wait_pause()
                 if self.stop_event.is_set():
                     break
@@ -392,8 +648,30 @@ class Catalog:
                 detail = "Some entries or the source were unavailable. Previous records were retained."
             else:
                 with self.db() as db:
-                    db.execute("""UPDATE files SET present=0 WHERE id IN (SELECT file_id FROM scan_members
-                                  WHERE source_id=? AND last_run<>?)""",(sid,rid))
+                    unseen=db.execute("""SELECT f.id,f.relative_path,f.volume_id FROM files f JOIN scan_members m ON f.id=m.file_id
+                                        WHERE m.source_id=? AND m.last_run<>?""",(sid,rid)).fetchall()
+                    for row in unseen:
+                        if row["volume_id"]!=vid:
+                            continue
+                        candidate=root/row["relative_path"]
+                        try:
+                            parts=candidate.relative_to(path).parts
+                        except ValueError:
+                            continue
+                        if any(candidate==x or x in candidate.parents for x in exclusions):
+                            continue
+                        if any(part.lower() in SKIP_DIRS for part in parts[:-1]):
+                            continue
+                        if mode!="deep" and any(part.startswith(".") for part in parts):
+                            continue
+                        if mode=="smart" and any(part.lower() in SMART_SKIP or part.lower().endswith((".app",".photoslibrary",".photolibrary")) for part in parts[:-1]):
+                            continue
+                        try:
+                            candidate.stat()
+                        except FileNotFoundError:
+                            db.execute("UPDATE files SET present=0 WHERE id=?",(row["id"],))
+                        except OSError:
+                            pass
                     db.execute("UPDATE scan_sources SET last_scan=? WHERE id=?", (now(),sid))
                     db.execute("UPDATE volumes SET last_scan=? WHERE id=?", (now(),vid))
         except Exception:
@@ -419,10 +697,13 @@ class Catalog:
             return db.execute("SELECT identity_key FROM volumes WHERE id=?",(vid,)).fetchone()[0]
 
     def close(self):
+        self.maintenance_stop.set()
         self.stop_event.set()
         self.pause_event.clear()
         if self.worker and self.worker.is_alive():
             self.worker.join(timeout=40)
+        if self.maintenance_worker and self.maintenance_worker.is_alive():
+            self.maintenance_worker.join(timeout=40)
 
     def format_row(self,row):
         row = dict(row)
@@ -440,6 +721,9 @@ class Catalog:
             row = db.execute("""SELECT f.*,v.root,v.online,v.label AS volume_label,fd.profile_id FROM files f
                 JOIN volumes v ON f.volume_id=v.id LEFT JOIN file_devices fd ON fd.file_id=f.id WHERE f.id=?""",(ident,)).fetchone()
             if not row:
+                alias=db.execute("SELECT file_id FROM file_aliases WHERE alias_id=?",(ident,)).fetchone()
+                if alias:
+                    return self.get_file(alias[0])
                 raise CatalogError("Archive entry not found.")
             result=self.format_row(row)
             profile=db.execute("SELECT * FROM device_profiles WHERE id=?",(result["profile_id"],)).fetchone()

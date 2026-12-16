@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.0.2.1 — 2026-12-16
+
+Stability update after owner-reported archive scan and reconnection issues.
+
+- Transactional SQLite v1→v2 migration with a separate SQLite backup. Proven APFS aliases normalized or merged, with old ID mapping, references and historic scan records retained; conflicting/unverified cases remain separate.
+- Filesystem/partition UUID and mount discovery, automatic availability refresh; explicit sample-validated reconnection for weak identities. No automatic merging of different physical drives or ambiguous cloned UUIDs.
+- Smart, selected-folder and deep scans, per-source exclusions and explicit root/deep confirmation; excluded files are not treated as missing simply because they were skipped.
+- Persistent single-file/retry queue during scanning, bounded FFprobe diagnostics and targeted metadata retry.
+- Linux: 32/32 regression tests passed; they cover migration backup and association integrity, conflicting profiles, same-file identity, remounting and weak identity, scan boundaries, queue persistence and retry. Real macOS/NTFS and browser acceptance remain open.
+- No original media modified; no FCPXML content import, matching, timeline or daily development automation.
+
 ## v0.0.2 — 2026-12-16
 
 ### Implemented

@@ -7,7 +7,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2</span></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2.1</span></div>
   <div class="top-actions"><span class="local"><span class="dot"></span> Local · Originals read-only</span><button id="theme" class="quiet" type="button" aria-label="Toggle dark mode">Dark mode</button><button id="toggle-inspector" class="quiet" type="button" aria-expanded="true">Hide inspector</button></div>
 </header>
 <div id="layout" class="layout">
@@ -26,7 +26,15 @@
   <main>
     <section id="workspace-archive" class="workspace">
       <div class="heading"><div><h1>Archive</h1><p class="muted">Your local recordings, indexed without moving or copying files.</p></div><div class="actions"><button id="add-native" class="secondary" type="button" disabled>Choose file</button><button id="scan-native" class="primary" type="button" disabled>Scan folder</button></div></div>
-      <form id="archive-form" class="path-form panel"><label for="archive-path">File or folder path</label><div class="path-row"><input id="archive-path" placeholder="/Volumes/Media/Footage" spellcheck="false"><button class="secondary" id="add-path" type="button">Add file</button><button class="primary" type="submit">Scan folder</button></div></form>
+      <form id="archive-form" class="path-form panel"><label for="archive-path">File or folder path</label><div class="path-row"><input id="archive-path" placeholder="/Volumes/Media/Footage" spellcheck="false" required><button class="secondary" id="add-path" type="button">Add file</button><button class="primary" type="submit">Scan folder</button></div>
+        <details class="scan-options"><summary>Scan options</summary>
+          <div class="scan-fields"><label>Mode<select id="scan-mode"><option value="smart">Smart scan (recommended)</option><option value="folder">Selected folder</option><option value="deep">Deep scan</option></select></label>
+          <label>Exclude subfolders (one relative path per line)<textarea id="scan-exclusions" rows="3" placeholder="Backups/Cache"></textarea></label></div>
+          <label class="check-line"><input id="confirm-root" type="checkbox">Allow scanning an entire volume</label>
+          <label class="check-line"><input id="confirm-deep" type="checkbox">I understand a deep scan can include private application files</label>
+          <p class="muted small">All modes respect volume boundaries, symlinks, known caches, Final Cut package contents and the app data folder.</p>
+        </details></form>
+      <section id="queue-panel" class="panel" hidden><div class="panel-head"><h2>File queue</h2><span id="queue-count" class="muted"></span></div><div id="queue-items"></div></section>
       <section id="scan-panel" class="panel scan" hidden aria-live="polite"><div class="panel-head"><div><h2 id="scan-title">Scanning</h2><p id="scan-path" class="muted small break"></p></div><div class="actions"><button id="pause-scan" class="secondary" type="button">Pause</button><button id="cancel-scan" class="secondary" type="button">Cancel</button></div></div><p id="scan-progress" class="small"></p><p id="scan-detail" class="small muted"></p></section>
       <section class="panel library-panel">
         <div class="panel-head"><h2>Media <span id="count" class="count">0</span></h2><div class="segmented" aria-label="Media view"><button id="list-view" type="button" aria-pressed="true" class="selected">List</button><button id="grid-view" type="button" aria-pressed="false">Grid</button></div></div>
@@ -36,8 +44,8 @@
       </section>
     </section>
     <section id="workspace-drives" class="workspace" hidden>
-      <div class="heading"><div><h1>Drives</h1><p class="muted">Keep your catalog even when a drive is disconnected.</p></div><button id="refresh-drives" class="primary" type="button">Refresh availability</button></div>
-      <div id="drives-list" class="drive-list"></div>
+      <div class="heading"><div><h1>Drives</h1><p class="muted">Keep your catalog even when a drive is disconnected. Availability is checked automatically.</p></div><button id="refresh-drives" class="primary" type="button">Refresh availability</button></div>
+      <div id="repair-report" class="panel small" hidden></div><div id="drives-list" class="drive-list"></div>
     </section>
     <section id="workspace-tools" class="workspace" hidden>
       <div class="heading"><div><h1>Media inspector</h1><p class="muted">Inspect a source file without adding it to the archive.</p></div></div>
@@ -58,7 +66,7 @@
     <div class="inspector-head"><h2>Inspector</h2><span id="selection-status" class="muted small">No selection</span></div>
     <section id="empty" class="empty"><div class="empty-icon">▱</div><h2>No file selected</h2><p class="muted">Select an archive item or inspect a source with Tools.</p></section>
     <section id="result" hidden aria-label="Media information">
-      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p class="muted small break" id="filepath"></p><p id="record-status" class="small"></p><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
+      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p class="muted small break" id="filepath"></p><p id="record-status" class="small break"></p><button id="retry-metadata" type="button" class="secondary" hidden>Retry metadata</button><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
       <div class="metrics" id="metrics"></div>
       <section id="assign-panel" class="inspector-section" hidden><h3>Device profile</h3><select id="assign-profile" aria-label="Device profile"><option value="">No profile</option></select><button id="assign-save" class="secondary" type="button">Apply profile</button></section>
       <section class="inspector-section" id="tracks-panel"><div class="panel-head"><h3>Tracks</h3><span class="muted small" id="track-count"></span></div><div id="tracks"></div></section>

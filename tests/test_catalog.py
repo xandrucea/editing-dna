@@ -54,7 +54,7 @@ class CatalogTests(unittest.TestCase):
         return target
 
     def scan(self,path):
-        self.c.scan_start(str(path))
+        self.c.scan_start(str(path),confirm_root=True)
         self.c.worker.join(timeout=20)
         self.assertFalse(self.c.worker.is_alive())
         return self.c.scan_status()
@@ -189,7 +189,7 @@ class CatalogTests(unittest.TestCase):
             entered.set();gate.wait(5)
             return self.probe(path)
         self.c.probe=slow
-        self.c.scan_start(str(self.a))
+        self.c.scan_start(str(self.a),confirm_root=True)
         self.assertTrue(entered.wait(5))
         self.assertEqual(self.c.scan_control("pause")["status"],"paused")
         self.assertEqual(self.c.scan_control("cancel")["status"],"cancelling")

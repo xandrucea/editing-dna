@@ -70,6 +70,7 @@ class LocalServer(ThreadingHTTPServer):
         try:
             self.catalog = catalog or Catalog(database or default_database(), fixtures=FIXTURES)
             self.catalog.refresh_volumes()
+            self.catalog.start_maintenance()
         except BaseException:
             super().server_close()
             raise
@@ -169,12 +170,20 @@ class Handler(BaseHTTPRequestHandler):
                     result = c.add(data.get("path"))
                 finally:
                     self.server.work_lock.release()
+            elif action == "repair-report":
+                result = c.repair_report()
+            elif action == "queue":
+                result = c.queue_status()
+            elif action == "retry":
+                result = c.retry(data.get("id"))
+            elif action == "reconnect":
+                result = c.reconnect(data.get("id"),data.get("path"),data.get("confirm"))
             elif action == "volumes":
                 result = c.volumes()
             elif action == "refresh":
                 result = c.refresh_volumes()
             elif action == "scan":
-                result = c.scan_start(data.get("path"))
+                result = c.scan_start(data.get("path"),data.get("mode","smart"),data.get("exclusions"),data.get("confirm_root"),data.get("confirm_deep"))
             elif action == "scan-status":
                 result = c.scan_status()
             elif action in {"pause","resume","cancel"}:

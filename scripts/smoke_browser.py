@@ -29,7 +29,7 @@ def main():
                 page=browser.new_page(viewport={"width":1440,"height":900})
                 errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
                 page.goto(server.origin)
-                page.locator("#version").filter(has_text="0.0.2").wait_for()
+                page.locator("#version").filter(has_text="0.0.2.1").wait_for()
                 page.locator("#archive-path").fill(str(source))
                 page.locator("#archive-form button[type=submit]").click()
                 page.locator("#scan-title").filter(has_text="Scan complete").wait_for()

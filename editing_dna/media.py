@@ -42,7 +42,7 @@ def local_media_path(value):
             raise MediaError("Select a regular media file.")
         return path
     except (OSError, ValueError, RuntimeError) as err:
-        raise MediaError("File unavailable. Is the drive connected?") from err
+        raise MediaError(f"File unavailable: {err.strerror if isinstance(err, OSError) else str(err)}. Check the drive and permissions.") from err
 
 
 def inspect_media(value, timeout=30):
@@ -59,7 +59,8 @@ def inspect_media(value, timeout=30):
             stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, check=False,
         )
         if result.returncode:
-            raise MediaError("Cannot read file (invalid, damaged or unsupported format).")
+            detail = result.stderr.decode("utf-8", errors="replace").strip()[-1500:]
+            raise MediaError("FFprobe could not read this file" + (": " + detail if detail else " (invalid or unsupported format)."))
         raw = json.loads(result.stdout)
         streams = raw.get("streams", [])
         if not any(s.get("codec_type") in {"video", "audio"} for s in streams):
@@ -87,4 +88,4 @@ def inspect_media(value, timeout=30):
     except subprocess.TimeoutExpired as err:
         raise MediaError("Metadata inspection timed out. Try another file.") from err
     except (OSError, ValueError, TypeError, OverflowError) as err:
-        raise MediaError("Could not read metadata.") from err
+        raise MediaError(f"Could not read metadata: {str(err)[:1500]}") from err
