@@ -1,196 +1,197 @@
-# Editing DNA – zentrale Projekt-TODO
+# Editing DNA — central project roadmap
 
-**Plan v1.2 · aktualisiert 16.12.2026 · Stand v0.0.1: Implementierung und Linux-Tests abgeschlossen; Mac-Abnahme offen**
+**Plan v1.3 · 2026-12-16 · Public English edition · v0.0.1 implemented and Linux-tested; partial Mac acceptance completed.**
 
-Dieser konsolidierte Plan ersetzt die Projekt-TODO v1.0 und die separate Cut-Replay-Ergänzung v1.1 als Arbeitsgrundlage. Er wurde aus dem bisherigen Gespräch und der Cut-Replay-Ergänzungsdatei rekonstruiert. Fortschritt wird unten pro Arbeitspaket gepflegt. Nur diese TODO im Repository fortschreiben; technische Details dürfen in Dokumentation stehen, aber keine zweite konkurrierende Aufgabenliste anlegen.
+This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement. Maintain only this TODO as the authoritative development plan.
 
-## 0. Arbeitsweise für ChatGPT Work
+## 0. Development process
 
-- [ ] Vorhandenes Repository und Code prüfen. Privates GitHub-Repository nur nach Freigabe anlegen oder verbinden; keine öffentlichen Deployments oder tägliche Automatisierung.
-- [ ] Diese Datei als `TODO.md` im Projekt führen, dazu `README.md`, `CHANGELOG.md` und bei Bedarf `docs/architecture.md`.
-- [ ] Je Work-Durchlauf nur das erste offene Arbeitspaket umsetzen; kleine reproduzierbare Änderungen, Tests, Abnahmekriterien, offene Fehler und nächsten Schritt dokumentieren. Nur tatsächlich abgeschlossene Aufgaben abhaken. Git-Versionierung nutzen; keine Originalmedien, persönlichen Archivpfade, Zugangsdaten, Datenbanken oder Caches committen.
-- [ ] Zielumgebung prüfen. Cloud-Tests ersetzen keine Tests auf dem Mac mit Final Cut Pro. Wenn lokaler Zugriff fehlt, Installationspaket/Code und konkrete lokale Testanweisungen bereitstellen; nicht getestete Kriterien offen lassen.
-- [ ] Denkstärke: Mittel für klar begrenzte Module, Hoch für FCPXML, Synchronisation, deterministische Schnittlogik und native Integration; Extra Hoch nur bei begründetem Bedarf. Keine KI-API im Betrieb, solange mathematische Verfahren genügen.
+- [x] Inspect the existing repository and code. Public GitHub publication has been authorized by the owner; do not deploy the local application publicly or start daily automation.
+- [x] Maintain this file as TODO.md alongside README.md, CHANGELOG.md and docs/architecture.md as needed.
+- [ ] Work on only the first open development package per iteration. Document small reproducible changes, tests, acceptance criteria, issues and next steps; check off only completed work. Use Git; never commit original footage, personal paths, credentials, databases or caches.
+- [ ] Verify the actual target environment. Cloud tests cannot replace Mac and Final Cut tests. If local access is unavailable, supply code and local test instructions; leave untested criteria open.
+- [ ] Use moderate reasoning for limited modules, high for FCPXML, synchronization, deterministic editing and native integration; extra high only when justified. No runtime AI API where mathematical methods suffice.
 
-## 1. Produktziel und Meilensteine
+## 1. Product goals and milestones
 
-**v0.1.0 – erster nutzbarer Projektvorbereiter:** lokale Festplatten/Ordner katalogisieren, Video-, DJI-Mikrofon- und Bildschirmaufnahmen finden, passende Medien vorschlagen, Zuordnungen bestätigen, Filmprojekt zusammenstellen und als bearbeitbares FCPXML-Projekt an Final Cut übergeben. Bildschirmaufnahmen werden abhängig von vorhandener Evidenz automatisch oder manuell synchronisiert. Final Cut erzeugt bei Bedarf zunächst selbst Proxys. Der erste Entwicklungsschritt ist v0.0.1, nicht das gesamte MVP.
+**v0.1.0 — usable project preparation:** catalog local drives/folders, find video, DJI microphone and screen recordings, propose matches, confirm relationships, assemble projects and export editable FCPXML to Final Cut. Screen recordings are synchronized automatically or manually depending on evidence. Final Cut initially handles proxies when needed. v0.0.1 is only the first step, not the entire MVP.
 
-**v0.2 – technische Schnittassistenz und Cut Replay:** Aufnahmen analysieren, Vorschläge für Kürzungen, Entfernen von Bereichen, Schnitte und Geschwindigkeitsänderungen erzeugen; jeden Schritt speichern, sichtbar abspielen, pausieren, prüfen und korrigieren. Fehlerarchiv ab der ersten Replay-Version. Export geprüfter Schnittstände an Final Cut.
+**v0.2 — technical editing assistance and Cut Replay:** analyze recordings, propose trims, removals, splits and speed adjustments; record every step, replay visibly, pause, review and correct. Include a feedback archive from the first replay release. Export reviewed states to Final Cut.
 
-**v0.3–0.4 – Medienidentität, optionale eigene Proxys, persönliches Schnittprofil:** Konvertierungen zuverlässig wiedererkennen, alte Schnitte und Feedback auswerten, Referenzen dauerhaft sammeln.
+**v0.3–0.4 — media identity, optional proxies and personal editing profile:** recognize conversions, review old edits and feedback, collect persistent references.
 
-**v0.5–1.0 – eigener Editor:** mehrspurige Timeline, manuelle Werkzeuge, Wiedergabe/Rendering, optionale KI und tiefere Final-Cut-Integration. Final Cut bleibt zunächst Werkzeug für Feinschnitt; kein vollständiger Ersatz als Voraussetzung.
+**v0.5–1.0 — own editor:** multitrack timeline, manual tools, playback/rendering, optional AI and deeper Final Cut integration. Final Cut remains the finishing tool initially; full replacement is not a prerequisite.
 
-## 2. Architektur und Schutz der Medien
+## 2. Architecture and media protection
 
-- Lokale macOS-Anwendung: zunächst Browser-Oberfläche (localhost) und Python-Backend, z. B. FastAPI; SQLite. Kernlogik von UI und Final-Cut-Brücke trennen, damit später SwiftUI/native App möglich ist. Kein Netcup/öffentlicher Server erforderlich; standardmäßig nur 127.0.0.1. Eingaben/Pfade validieren, XML ohne externe Entitäten parsen.
-- FFmpeg/ffprobe für Metadaten, Dekodierung, Audio und optional Proxy-Erzeugung; NumPy/SciPy für Audiovergleich; OpenCV für Bewegungsanalyse. Audalign evaluieren, nicht ungeprüft voraussetzen.
-- Intel-iMac17,1 mit OpenCore/macOS Sequoia und externe Laufwerke (NTFS lesend, ExFAT) berücksichtigen; tatsächliche Umgebung, Python/FFmpeg-Verfügbarkeit, freier Speicher und Final-Cut-Version prüfen.
-- Originale ausschließlich lesend öffnen. Keine Datei umbenennen, löschen, verschieben oder Metadaten überschreiben; keine direkte Manipulation von Final-Cut-Mediatheken. Nur in gewählten Arbeits-/Cache-Ordnern schreiben. Dateiverknüpfungen statt unnötiger Kopien; keine Videokopie pro Projekt/Operation.
-- Index und Analyseergebnisse persistent und versioniert speichern, inkrementell aktualisieren; CPU-/Worker-Limit, Fortschritt, Pause an sicheren Grenzen, Abbruch, Wiederaufnahme und Fehlerliste. Kein vollständiges Dekodieren aller Archivdateien beim ersten Scan.
-- Datenmodell: Volume, Dateiinstanz, logische Aufnahme, Medienvariante, Tracks, Medienzuordnung/Offset, Session, Projekt/Clip, Analyse, Operation, Projektversion, Feedback und Export. Audio-Zuordnung ist eine Beziehung, keine gemeinsame Datei-ID. Zeitangaben mit Herkunft/Zeitzonenstatus, unbekannte Zeiten nicht erfinden. Frame-/samplegenaue rationale Zeitwerte; Quellzeit und Timelinezeit getrennt.
-- Schnittentscheidungen nichtdestruktiv als Operationen protokollieren (siehe v0.0.2/0.0.6). FCPXML für Datenaustausch, keine vollständige öffentliche Live-Timeline-API voraussetzen. Navigation und tatsächliche Bearbeitung unterscheiden.
+- Local macOS application: initially localhost browser UI and Python backend (e.g. FastAPI), SQLite. Separate core logic, UI and Final Cut bridge to enable future SwiftUI/native app. No public server required; bind to 127.0.0.1 by default. Validate inputs/paths, parse XML without external entities.
+- FFmpeg/ffprobe for metadata, decoding, audio and optional proxies; NumPy/SciPy for audio comparison; OpenCV for motion. Evaluate Audalign rather than assuming it works.
+- Support Intel Macs (including older iMacs running macOS Sequoia) and external drives (read-only NTFS, ExFAT); verify actual environment, Python/FFmpeg availability, free space and Final Cut version.
+- Read originals only. Never rename, delete, move or overwrite metadata; never directly modify Final Cut libraries. Write only to selected work/cache folders. Reference files instead of unnecessary copies; no video copies per project/operation.
+- Persist and version indexes and analyses, incremental updates, CPU/worker limits, progress, pause at safe boundaries, cancellation, resume and error list. No full decoding of all archival media on first scan.
+- Data model: Volume, File Instance, Logical Recording, Media Variant, Tracks, Media Relationship/Offset, Session, Project/Clip, Analysis, Operation, Project Version, Feedback and Export. Audio matching is a relationship, not shared file identity. Track time provenance and timezone status; do not invent unknown times. Rational frame/sample-accurate times; separate source and timeline time.
+- Log nondestructive edit operations (v0.0.2/0.0.6). FCPXML for interchange; do not assume public live timeline editing API. Distinguish navigation from editing.
 
-## 3. Entwicklung bis zum ersten Release
+## 3. Development towards first release
 
-### v0.0.1 – Lokaler Start und Testmaterial
+### v0.0.1 — Local startup and test material
 
-- [x] Minimalen lokalen Startweg, Abhängigkeitsprüfung, Installationsanleitung und einfache Oberfläche erstellen. Keine vollständige Archivverwaltung oder KI in diesem Durchlauf.
-- [x] Tatsächliche macOS-/Final-Cut-Version, XML-Version (wenn verfügbar), Mac-Architektur, DJI-Modell und typische Medienformate erfassen bzw. lokale Prüfschritte dokumentieren.
-- [x] Kleines Testset vorbereiten: 3–5 Videos mit Kameraton, 1–2 DJI-WAVs (eine lange Aufnahme mit mehreren Videoausschnitten), 1 Screen Recording, 1 konvertierte Videodatei, 1 alte FCPXML-Datei. Zusätzlich gleiche Dateinamen mit unterschiedlichem Inhalt, fehlender Ton und Zeitversatz. Echte Medien bleiben lokal; synthetische Fixtures zulässig.
-- [x] Fehlerfälle und erwartete Ergebnisse als Testmanifest festhalten. Datei auswählen, Medieninformationen auslesen und anzeigen.
-- **Abnahme:** Anwendung startet lokal, Testdaten auswählbar, Medieninformationen korrekt, Installationsanleitung und Tests dokumentiert. Bei fehlendem Mac-Zugriff lokale Abnahme offen lassen.
-- [ ] **Lokale Mac-Abnahme (noch offen):** README-Schritte auf Alex' Intel-Mac ausführen, native Dateiauswahl und Browseroberfläche prüfen, echte MOV/MP4/DJI-WAV sowie externe Festplatte testen. Tatsächliche macOS-, FFprobe- und Final-Cut-Version sowie DJI-Modell nachtragen. Erst danach v0.0.2 beginnen.
-- **Nachweis 16.12.2026:** Code, Startskript, Testmanifest und synthetische Fixtures erstellt. 12/12 automatisierte Linux-Tests bestanden; JS-/Shell-Syntax geprüft. Chromium-Browsertest wegen fehlendem Binary nicht gelaufen. macOS/Final Cut nicht getestet. Keine späteren Module begonnen. Siehe CHANGELOG.md.
+- [x] Minimal local startup, dependency checks, installation instructions and simple UI. No full archive management or AI.
+- [x] Record macOS/Final Cut version, XML version if available, Mac architecture, DJI model and typical formats, or document local verification steps.
+- [x] Prepare small test set: 3–5 videos with camera audio, 1–2 DJI WAVs (one long recording covering multiple clips), screen recording, converted video and old FCPXML. Include filename collisions, missing audio and time offset. Real footage stays local; synthetic fixtures allowed.
+- [x] Document failures and expected results in test manifest; select files, read and display media information.
+- **Acceptance:** local startup, selectable fixtures, correct data, installation and tests documented; leave local Mac acceptance open unless actually verified.
+- [ ] **Remaining Mac acceptance:** follow README on Intel Mac; confirm native picker, browser UI, real MOV/MP4/DJI WAV and external drive. Record actual macOS, FFprobe, Final Cut and DJI model. Complete before v0.0.2.
+- **Evidence 2026-12-16:** code, startup, test manifest, synthetic fixtures created; 12/12 Linux tests passed, JS/shell syntax checked. Chromium browser test blocked by missing binary. Final Cut not tested. No later modules started. See CHANGELOG.md.
+- **Partial MacBook acceptance 2026-12-16:** Python 3.13.1, FFprobe/FFmpeg 8.1.1; browser launches, synthetic MOV and a real MOV read successfully. Personal files are not retained in archive yet (expected). Native picker, DJI WAV, MP4, external drives and Intel iMac not explicitly confirmed.
 
-### v0.0.2 – Medienindex, Festplatten und Grundlage für Cut Replay
+### v0.0.2 — Media index, drives and Cut Replay foundations
 
-- [ ] Benutzergewählte Ordner und Volumes rekursiv scannen; Videos, Audio, Screen-Recording-Kandidaten, XML/FCPXML/FCPXMLD und Final-Cut-Backups erkennen. `.fcpbundle` als Paket katalogisieren, interne Medien nur nach Freigabe lesen; Caches und Symlink-Schleifen vermeiden.
-- [ ] Metadaten via ffprobe: Pfad, Name, Größe, Format, Dauer, Auflösung, Orientierung, Bildrate, Tracks, Zeitangaben, Timecode soweit vorhanden.
-- [ ] Volume-Identität (UUID soweit vorhanden, sonst nachvollziehbare Ersatzidentität), Pfad, Online-/Offline-Status und Scanzeit speichern; gleichnamige Volumes nicht verwechseln. Manuelles Scannen, später Erkennung neu angeschlossener Datenträger mit Opt-in; Offline-Einträge behalten und inkrementell aktualisieren.
-- [ ] Archivansicht mit Suche/Filtern nach Typ, Datum, Volume und Verfügbarkeit; benötigte Offline-Festplatte anzeigen.
-- [ ] Geräteprofile mit Zeitkorrektur je Gerät/Zeitraum: DJI vermuteter Versatz 6 h, Richtung noch unbekannt; Originalzeit und korrigierte Zeit getrennt, Sommerzeit/UTC/Geräteuhr unterscheiden.
-- [ ] Cut-Replay-Grundlage: Datenmodell für unveränderliches Änderungsprotokoll, Ausgangszustand, Projektversionen, stabile Clip-/Operations-IDs vorsehen. Noch keine Replay-Oberfläche.
-- **Abnahme:** Zwei Laufwerke katalogisieren, eines abziehen/wieder verbinden; kein Verlust und kein unnötiger Vollscan; NTFS lesend. Schema-Migrationen und persistente IDs testen.
+- [ ] Light theme by default, optional dark mode, subtle mint accents, visible version. Left navigation (Archive, Matches, Drives, later Projects and Tools), central media list/grid, collapsible right inspector. Mark unimplemented areas; timeline later.
+- [ ] Explicitly add selected files to persistent archive; visible after restart, fixtures separate. List/grid and search. No media copies.
+- [ ] Flexible schema: Sessions and Memberships as independent entities with stable IDs, roles, source ranges, individual offsets, status, provenance, manual locks and change history. Many-to-many, not exclusive groups; distinguish variants/backups from synchronized sources. No automatic matching or drag-and-drop yet.
+- [ ] Recursively scan user-selected folders/volumes for video, audio, screen recording candidates, XML/FCPXML/FCPXMLD and Final Cut backups. Catalog .fcpbundle as packages; inspect internal media only with approval; avoid caches and symlink loops.
+- [ ] ffprobe metadata: path, name, size, format, duration, resolution, orientation, frame rate, tracks, times and available timecode.
+- [ ] Volume identity (UUID or documented fallback), path, online/offline and scan time; distinguish same-named drives. Manual scanning; future opt-in detection of attached drives. Keep offline records and update incrementally.
+- [ ] Archive search/filters by type, date, drive and availability; show required offline drive.
+- [ ] Device profiles with corrections per device/time period: suspected DJI six-hour shift, unknown direction. Keep raw/corrected time separately; distinguish daylight saving, UTC and device clock.
+- [ ] Cut Replay foundation: schema for immutable operation log, initial state, project versions and stable clip/operation IDs. No replay UI yet.
+- **Acceptance:** catalog two drives, disconnect/reconnect one without losing data or unnecessary full scan; read-only NTFS. Test migrations and persistent IDs.
 
-### v0.0.3 – FCPXML-Import und Wiederverknüpfung
+### v0.0.3 — FCPXML import and relinking
 
-- [ ] Alte FCPXML/XML-Pakete lesend importieren: Quellen, Timelines, Start-/Endzeiten, Rollen, relevante Metadaten; XML-Versionen explizit behandeln.
-- [ ] Alte `.fcpbundle` und automatische Backups katalogisieren; zunächst XML aus einer Kopie in Final Cut exportieren lassen, proprietäre Datenbanken nicht direkt bearbeiten.
-- [ ] Quelldateien anhand ursprünglichen Pfads, Dateiname ohne Endung, Dauer, Bildrate und weiterer Metadaten suchen. Auch konvertierte MOV/MP4-Versionen als Kandidaten; nicht allein nach Namen zuordnen.
-- [ ] Hash bei Bedarf für bytegleiche Duplikate; Inhaltsfingerabdrücke später ausbauen. XML allein erlaubt ohne Original/Proxy/Referenz keinen sicheren Bildvergleich.
-- [ ] Status: bestätigt, wahrscheinlich, mehrdeutig, offline, fehlt. Unsichere Treffer manuell bestätigen; alte XML nie überschreiben.
-- **Abnahme:** Altes Projekt importieren, verschobene Datei wiederfinden, falsche gleichnamige Datei nicht automatisch zuordnen, Offline-Quelle anzeigen.
+- [ ] Read-only import of old FCPXML/XML packages: assets, timelines, start/end, roles and relevant metadata; handle XML versions explicitly.
+- [ ] Catalog old .fcpbundle and backups; initially export XML from a copy in Final Cut; no direct proprietary database editing.
+- [ ] Find sources using original path, basename, duration, frame rate and other metadata. Consider converted MOV/MP4; never match by name alone.
+- [ ] Hash on demand for byte-identical duplicates; expand fingerprints later. XML alone without original/proxy/reference cannot establish identity visually.
+- [ ] Status: confirmed, likely, ambiguous, offline, missing. Manually confirm uncertain matches; never overwrite old XML.
+- **Acceptance:** import an old project, find moved file, do not auto-match incorrect same-name file, show offline source.
 
-### v0.0.4 – DJI Audio Matching und Synchronisation
+### v0.0.4 — DJI audio matching and synchronization
 
-- [ ] Kameraton und DJI-WAVs auf gemeinsames Vergleichsformat dekodieren (z. B. mono/reduzierte Abtastrate); Originalspuren unberührt lassen.
-- [ ] Kandidatensuche anhand Zeitüberlappung inkl. möglicher ±6 h Geräteabweichung; Zeitfilter bei unzuverlässigen Konvertierungsmetadaten erweitern/überspringen.
-- [ ] Audio-Fingerabdruck für Kandidaten, Kreuzkorrelation oder vergleichbares Verfahren für exakte Offsets. Score als Heuristik, nicht als ungeprüfte Wahrscheinlichkeit.
-- [ ] Mehrere kurze Videos zu langer WAV, mehrere DJI-Dateien je Video, segmentierte Aufnahmen, Sender und Kanäle berücksichtigen. Gerätezeitkorrektur anhand mehrerer eindeutiger Matches ableiten.
-- [ ] Drift langer Aufnahmen messen und bei Überschreiten einer Toleranz warnen/manuelle Korrektur ermöglichen; keine Originale resamplen. Fehlender Kameraton, Musik, unterschiedliche Mikrofonpositionen, leise/mehrdeutige Signale behandeln; keine erzwungene Zuordnung.
-- [ ] Trefferliste mit Hörprobe, Offset, Bestätigung/Ablehnung und persistenter Speicherung. Fingerabdrücke cachen, nur relevante Dateien analysieren.
-- **Abnahme:** Mehrere Videos einer langen WAV zuordnen, auch bei 6 h Zeitversatz und umkodierter Datei mit erhaltenem Ton; Testsignal/Hörprobe. Ziel bei geeigneten kurzen Clips höchstens ein Frame Restversatz; schwierige/lange Fälle dokumentieren.
+- [ ] Treat automatic matches as suggestions; persist manual accept/reject/correct/lock. Later scans must not overwrite locked relationships. Recheck offset after changes; preserve old values.
+- [ ] Decode camera audio/DJI WAV into common comparison format (mono/reduced rate), keep originals untouched.
+- [ ] Find candidates by time overlap including possible ±6h device shift; widen/skip time filter if conversion metadata unreliable.
+- [ ] Audio fingerprint candidates; cross-correlation or comparable technique for precise offset. Score is heuristic, not established probability.
+- [ ] Support multiple short videos per long WAV, multiple DJI files per video, segmented recordings, transmitters and channels. Derive clock correction from several unambiguous matches.
+- [ ] Measure drift for long recordings, warn/provide manual correction above tolerance; no resampling originals. Handle missing camera audio, music, microphone differences, weak/ambiguous signals; no forced assignments.
+- [ ] Results list with audio preview, offset, accept/reject and persistence. Cache fingerprints and analyze only relevant files.
+- **Acceptance:** match multiple videos to long WAV despite six-hour shift and transcoding with intact audio; test signal/listening. Target residual offset at most one frame on suitable short clips; document difficult/long cases.
 
-### v0.0.5 – Screen Recordings und Sessions
+### v0.0.5 — Screen recordings and sessions
 
-- [ ] Bildschirmaufnahmen anhand Metadaten/Dateinamen als Kandidaten klassifizieren, manuelle Kennzeichnung erlauben; Auflösung allein genügt nicht.
-- [ ] Video, Audio und Bildschirmaufnahmen zu Sessions gruppieren (Zeitüberlappung, Ordner, Geräte, Audio-Matches, manuell). Gemeinsamen Ton/Timecode zur Synchronisation nutzen; sonst nur grobe Vorschläge und manueller Offset anhand Referenzereignis.
-- [ ] Überlappungen und nicht abgedeckte Zeitbereiche visualisieren. Zeitgleiche Quellen als separate Spuren, nicht nacheinander aneinanderhängen.
-- **Abnahme:** Kamera + DJI + Screen Recording als Session, sichere/unsichere Zuordnungen getrennt, manuelle Synchronisation persistent.
+- [ ] Visual bundle management: drag/drop individual media between sessions and unassigned media, either move membership or add link; distinguish actions. Manually create, merge, split sessions; provide non-drag alternative.
+- [ ] Reuse long DJI media across sessions with individual source ranges/offsets; never physically move or duplicate. Mark changed relationships for sync review and recalculation.
+- [ ] Undo/redo manual assignments, log changes, respect confirmed locks. Test move, additional link, undo, restart and unchanged originals.
+- [ ] Classify screen recording candidates from metadata/names, permit manual labeling; resolution alone insufficient.
+- [ ] Group video, audio and screen recording by overlap, folder, device, audio match or manual selection. Common audio/timecode for sync; otherwise coarse suggestions and manual offset using a reference event.
+- [ ] Visualize overlaps and gaps. Time-aligned sources in separate tracks rather than concatenation.
+- **Acceptance:** camera + DJI + screen recording session, separate secure and uncertain matches; persistent manual sync.
 
-### v0.0.6 – Projektzusammenstellung und Operationshistorie
+### v0.0.6 — Project assembly and operation history
 
-- [ ] Projektname, Format, Bildrate und Quellenauswahl; Archiv und Projekt klar trennen. Vorschläge nach Datum/Ordner/Session/Suche, einzeln oder gesammelt auswählen, abwählen, Reihenfolge ändern, manuelle In-/Out-Bereiche.
-- [ ] Originale und konvertierte Varianten anbieten, bevorzugte Qualität wählen; kleinere Konvertierung nicht automatisch als kompatiblen Proxy behandeln. Bestätigte DJI-Spuren übernehmen; Kameraton getrennt erhalten (optional stumm), Screen Recording als separate Bildquelle.
-- [ ] Einfache Session-/Timeline-Vorschau mit zeitlich korrekter Ausrichtung und Warnungen bei fehlenden Medien.
-- [ ] Operationen typisieren: Synchronisieren, Zuordnen, Split, Trim, Entfernen, Verschieben, Geschwindigkeit ändern, Tonspur ändern. Pro Operation Reihenfolge, Zeitstempel, Quellmedien-ID, Quellzeitbereich, Timelineposition vor/nach Änderung, Parameter, Begründung, Analyse-/Algorithmusversion, Messwerte, Status, Abhängigkeiten speichern.
-- [ ] Zustände deterministisch rekonstruieren, Checkpoints bei Bedarf; Retiming/Ripple-Edits berücksichtigen. Akzeptieren/Ablehnen und Korrekturen als neue Entscheidungen speichern; abhängige Folgeoperationen neu berechnen oder Konflikte markieren.
-- **Abnahme:** Projekt aus mehreren Sessions speichern, wieder öffnen, Quellen wechseln; mindestens fünf Operationen vorwärts/rückwärts rekonstruieren; gleiches Ergebnis nach Neustart, keine zusätzlichen Videokopien.
+- [ ] Projects on left; choose or drag sessions/files into projects. Separate archive relationships and project selection; reuse sessions without copies. Timeline bottom, inspector right.
+- [ ] Project name, format, frame rate and source selection; separate archive/project. Suggestions by date/folder/session/search, select/deselect individual or batch, reorder and manual in/out.
+- [ ] Offer original and converted variants, preferred quality; smaller conversion not automatically compatible proxy. Use confirmed DJI, retain separate camera audio (optional mute), screen recording separate source.
+- [ ] Simple session/timeline preview with correct alignment and missing-media warnings.
+- [ ] Typed operations: synchronize, assign, split, trim, remove, move, retime, change audio. Store order, timestamp, media ID, source range, before/after timeline positions, parameters, rationale, analysis/algorithm version, measurements, status, dependencies.
+- [ ] Deterministic reconstruction, checkpoints as needed, handle retiming/ripple. Accept/reject/correct as new decisions; recompute dependent operations or mark conflicts.
+- **Acceptance:** save/reopen multi-session project, switch sources, reconstruct at least five operations both directions, identical result after restart, no extra video copies.
 
-### v0.0.7 – FCPXML-Export und Final-Cut-Import
+### v0.0.7 — FCPXML export and Final Cut import
 
-- [ ] Kleine gültige XML mit lokaler Quelle erzeugen, manuell importieren. Kompatible FCPXML-Version aus lokalen Referenzexporten bestimmen und DTD validieren.
-- [ ] Event, Projekt, Sequenz und Referenzen; file-URLs korrekt kodieren, stabile UUIDs, exakte Zeitwerte/Quellenstart/Bildrate/Audio-Rollen. DJI als Sync-Clip oder verbundenes Audio nach echtem Importtest; Bildschirm als verbundenes Video, Multicam später.
-- [ ] Benutzer wählt Session-Reihenfolge. Neues Projekt statt Überschreiben; Originale referenzieren statt rendern. Fehlende Medien melden, Offline-Export nur bewusst erlauben. XML speichern, optional später dokumentierte Übergabe an Final Cut; Speicher-/Importverhalten real testen.
-- [ ] Bestimmten Projektzustand als neues FCPXML-Projekt mit Versionskennung exportieren; Marker mit stabiler Operationsreferenz. Entfernte Quellbereiche bleiben im Tool nachvollziehbar. Geschwindigkeitsänderungen über kompatible FCPXML-Zeitabbildung testen, Audio/Video-Sync prüfen.
-- [ ] Roundtrip: aus Final Cut XML exportieren und relevante Zeiten, Medien, Rollen, Sync vergleichen.
-- **Abnahme:** Zwei Zustände als separate Projekte in installierter Final-Cut-Version importiert und abspielbar, Video/DJI/Screen Recording korrekt synchron, keine unbemerkt fehlenden Medien. Syntaktische XML-Validierung allein genügt nicht.
+- [ ] Generate small valid XML referencing local source and manually import. Determine compatible FCPXML version from local exports and validate DTD.
+- [ ] Event, project, sequence and references; encoded file URLs, stable UUIDs, exact time/source start/frame rate/audio roles. DJI sync-clip or connected audio following real import test; screen connected video, multicam later.
+- [ ] User chooses session order. New project, no overwriting; reference instead of render. Report missing sources, permit offline export only explicitly. Save XML; later optional documented handoff to Final Cut; test storage/import behavior.
+- [ ] Export selected project state as versioned FCPXML with stable operation markers. Removed source ranges remain traceable. Test compatible FCPXML time mapping for retiming and AV sync.
+- [ ] Roundtrip: export XML from Final Cut, compare relevant times, sources, roles and sync.
+- **Acceptance:** two states imported as separate projects and playable in installed Final Cut version, correct video/DJI/screen sync and no unnoticed missing media. Syntax alone insufficient.
 
-### v0.0.8 – Proxy-Workflow, Brückentest und Release
+### v0.0.8 — Proxy workflow, bridge test and release
 
-- [ ] Proxy-Bedarf je Projekt: keine / Final Cut erzeugt nach Import Proxys. In Final Cut Transcode Media/Proxy-Medien, Speicherort/Qualität, Wechsel zwischen Original und Proxy und Ausgabe aus Originalmaterial testen. DJI-WAV normalerweise unverändert. Keine pauschale Transkodierung des Archivs.
-- [ ] Reduzierte Dekodierauflösung für spätere Analyse vorbereiten, ohne dauerhafte Proxys zu verlangen.
-- [ ] Separater kleiner Machbarkeitstest einer nativen macOS Workflow Extension: aktives Projekt identifizieren, Playhead lesen/setzen, mit localhost kommunizieren. Nicht als Voraussetzung für MVP erzwingen. Navigation ist keine Live-Bearbeitung der Timeline; Teststatus dokumentieren.
-- [ ] Gesamttest von Scan bis echtem Final-Cut-Projekt; Fehlerbehebung, Anleitung, DB-Sicherung, reproduzierbare Installation, CPU/Speicher messen.
-- [ ] v0.1.0 erst freigeben, wenn MVP-Abnahmen erfüllt sind; Einschränkungen im Changelog vermerken.
+- [ ] Per-project proxy choice: none or Final Cut generates after import. Test Transcode Media/proxy storage, quality, switching and original-based output in Final Cut. Normally keep DJI WAV intact. No whole-archive transcode.
+- [ ] Prepare reduced decode resolution for later analysis without requiring permanent proxies.
+- [ ] Separate feasibility test for native macOS Workflow Extension: identify active project, read/set playhead, localhost communication. Not MVP requirement. Navigation is not live timeline editing; document results.
+- [ ] End-to-end scan to real Final Cut project; fix issues, docs, database backup, repeatable install, measure CPU/storage.
+- [ ] Release v0.1.0 only after MVP criteria met; document limitations.
 
-## 4. Nach dem MVP
+## 4. Beyond MVP
 
-### v0.2 – Technische Medienanalyse und Editing DNA – Cut Replay
+### v0.2 — Technical analysis and Editing DNA – Cut Replay
 
-#### 4.1 Technische Analyse ohne generative KI
+#### 4.1 Technical analysis without generative AI
 
-- [ ] Motion Analyzer an einzelnen Clips: globale Kamerabewegung, Rotation und abrupte Richtungsänderungen über Optical Flow/Feature Tracking und robusten Transformationsfit; FFmpeg vidstabdetect optional evaluieren. Gewollte Schwenks von Verwacklung unterscheiden; unsichere Fälle markieren. Ausreichende zeitliche Abtastrate trotz räumlich reduzierter Dekodierung.
-- [ ] Lokale Motivbewegung nach Kamerakompensation, Stillstand, geringe Aktivität, lange Pausen mit einstellbaren Schwellwerten; ruhige Aufnahmen nicht automatisch schlecht bewerten.
-- [ ] Schärfe (Laplace-Varianz), Helligkeit, Schwarzbilder, Szenenwechsel, Audiopegel/Sprechpausen. Messwerte und kreative Bewertungen trennen.
-- [ ] Analysewerte versioniert speichern, auf Timeline visualisieren, Schwellwerte ohne erneute Dekodierung ändern; Nutzer überschreibt Vorschläge. FCPXML-Export von Favoriten/Ablehnungen, Keywords, Markern und ausgewählten Bereichen testen; Rohschnitt-Timeline erzeugen.
+- [ ] Motion Analyzer per clip: global movement, rotation and sudden direction changes via optical flow/feature tracking and robust transform fit; optionally evaluate FFmpeg vidstabdetect. Distinguish intentional pans from shake; flag uncertainty. Sufficient temporal sampling despite reduced spatial decode.
+- [ ] Local subject movement after camera compensation, stillness, low activity, long pauses with adjustable thresholds; do not label still footage automatically bad.
+- [ ] Sharpness (Laplacian variance), brightness, black frames, scene changes, audio level/speech pauses. Separate measurements and creative judgments.
+- [ ] Version persisted measurements, timeline visualization, adjust thresholds without re-decoding; user overrides. Test FCPXML favorites/rejects, keywords, markers and selected ranges; generate rough cut.
 
-#### 4.2 Cut Replay – beobachtbarer, reproduzierbarer Schnittprozess
+#### 4.2 Cut Replay — observable, reproducible editing
 
-- [ ] Automatische Schnittvorschläge als Operationsliste erzeugen (Trim, Split, Entfernen, Geschwindigkeitsänderung, Verschieben usw.). Messwerte/Begründung je Operation speichern. Keine generative KI als Voraussetzung.
-- [ ] Minimalistische mehrspurige Timeline mit Clip-Blöcken, Audio, Markern, Playhead und aktuellem Arbeitsschritt entwickeln.
-- [ ] Automatisches Abspielen der gespeicherten Operationen: Play/Pause, Einzelschritt vor/zurück, Anfang/Ende, Scrubber, 0,25× bis 4× Ablaufgeschwindigkeit. Ablaufgeschwindigkeit ist unabhängig von der Clip-Wiedergabegeschwindigkeit. Ohne erneute Medienanalyse abspielen.
-- [ ] Modi: vollautomatisch, begleitet beobachten, nach jedem Schritt auf Bestätigung warten, bereits aufgezeichneten Ablauf erneut ansehen.
-- [ ] Vorher/Nachher-Vorschau je Operation, betroffenen Quellbereich abspielen, Begründung und Längenänderung anzeigen. Lange Analyse-/Renderaufgaben mit Fortschritt, Pause an sicheren Grenzen und Abbruch.
-- [ ] Änderungen akzeptieren, ablehnen oder anpassen; Folgeoperationen konsistent neu berechnen oder Konflikte anzeigen. Geprüfte Version über FCPXML exportieren.
-- **Abnahme:** Testclip analysieren, kürzen, teilen, beschleunigen; Ablauf ohne erneute Analyse pausieren, rückwärts navigieren, bei mehreren Geschwindigkeiten abspielen; Ergebnis mit gespeichertem Projektzustand vergleichen. Technische Treffer an echten Clips und falsch markierte Bereiche erfassen.
+- [ ] Generate automatic proposals as operations (trim, split, remove, speed change, move, etc.); store measurement and rationale per operation. Generative AI not required.
+- [ ] Minimal multitrack timeline with clip blocks, audio, markers, playhead and current step.
+- [ ] Replay stored operations: play/pause, step forward/back, start/end, scrubber, 0.25×–4× replay speed independent of clip speed. No analysis rerun.
+- [ ] Modes: automatic, guided observation, wait for approval each step, replay previously recorded sequence.
+- [ ] Before/after preview per operation, play affected source range, show rationale and duration change. Progress, safe pause and cancel for lengthy analysis/rendering.
+- [ ] Accept/reject/adjust; consistently recompute downstream operations or display conflicts. Export reviewed version via FCPXML.
+- **Acceptance:** analyze, trim, split, speed up test clip; pause, reverse, replay at multiple speeds without reanalysis; compare reconstructed and saved state. Record successes and false positives on real clips.
 
-#### 4.3 Fehlerarchiv und Feedback (bereits ab v0.2)
+#### 4.3 Error archive and feedback (from v0.2)
+- [ ] Mark problem during replay: capture operation, source range, timeline position, thresholds, algorithm version and rationale.
+- [ ] Optional local before/after frames or short excerpts; comment and desired behavior (e.g. intentional pan); reference existing media, no unsolicited copies.
+- [ ] Filter cases by category, algorithm version and project; export compact Markdown/JSON package with optional frames for targeted review and tool improvement.
+- [ ] Use confirmed cases as regression tests; check threshold/algorithm changes against old cases. No automatic training or data transfer.
+- **Acceptance:** flag deliberately bad edit, document, correct and reproduce in test.
 
-- [ ] „Problem markieren“ während Replay: Operation, Quellzeitbereich, Timelineposition, Grenzwerte, Algorithmusversion und Begründung automatisch speichern.
-- [ ] Optionale Vorher-/Nachher-Frames bzw. kurze Ausschnitte lokal sichern, Kommentar und gewünschtes Verhalten erfassen (z. B. gewollter Schwenk); auf vorhandene Medien verweisen, keine ungefragten Kopien.
-- [ ] Fälle nach Kategorie, Algorithmusversion und Projekt filtern; kompaktes Markdown/JSON-Paket mit optionalen Frames exportieren, damit Alex Fälle gezielt im Chat/Work zur Verbesserung bereitstellen kann.
-- [ ] Bestätigte Fälle als Regressionstests verwenden; Änderungen an Schwellwerten/Algorithmen gegen alte Fälle prüfen. Keine automatische Modellanpassung oder Datenübertragung voraussetzen.
-- **Abnahme:** Absichtlich falschen Schnitt markieren, dokumentieren, korrigieren und später reproduzierbar testen.
+#### 4.4 Synchronized Final Cut review (after bridge feasibility)
+- [ ] Extend small Swift-based Workflow Extension, bidirectional playhead sync, verify project/version. Next replay step shows matching position in open matching project; warn on mismatch.
+- [ ] Show removed sections in original/before preview in Editing DNA. Export final or selected intermediate version via FCPXML; no unsolicited new projects each step.
+- [ ] Evaluate accessibility-based live control separately and optionally, if requested; not prerequisite, never on originals.
+- **Limit:** animated state changes initially occur in Editing DNA; Final Cut shows corresponding position and imported states. No promise of live cuts/retimes in open Final Cut timeline. Native bridge requires practical testing.
 
-#### 4.4 Synchronisierter Review in Final Cut (nach erfolgreichem Brückentest)
+### v0.3 — Robust media identity and optional proxies
+- [ ] Expand audio/visual fingerprints for originals, converted versions and copies on other drives. Distinguish temporal coverage, crop, speed and trimmed versions; do not blindly transfer analysis. No reliable content match without reference.
+- [ ] Only after benefit assessment, own FFmpeg proxy generation: ProRes Proxy/H.264, selectable resolution, cache/storage limits, cancel, integrity check, no overwrites.
+- [ ] FCPXML media-rep for originals/proxies, stable asset ID; check timebase/frame rate/duration/orientation/audio; real import/relink tests. Relink missing originals when compatible.
+- [ ] Delete proxies only after explicit confirmation and only self-generated cache files; never originals or conversions used as originals.
+- **Acceptance:** compatible original/proxy switching and relinking; detect damaged/incompatible proxies.
 
-- [ ] Kleine Swift-basierte Workflow Extension als Brücke zum lokalen Tool ausbauen. Playhead bidirektional synchronisieren; Zielprojekt/Projektversion prüfen. Beim nächsten Replay-Schritt passende Stelle im geöffneten, dazugehörigen Projekt anzeigen; bei unpassender Version warnen.
-- [ ] Entfernte Bereiche über Original-/Vorher-Vorschau im Tool anzeigen. Finale oder ausgewählte Zwischenversion via FCPXML übergeben; nicht bei jedem Schritt ungefragt neue Projekte erzeugen.
-- [ ] Live-Steuerung über macOS-Bedienungshilfen nur separat und optional prüfen, falls gewünscht; nicht als Voraussetzung und nie an Originalprojekten.
-- **Grenze:** Der tatsächliche animierte Zustandswechsel findet zuerst in Editing DNA statt; Final Cut zeigt die passende Position und importierte Zustände. Keine Zusage, dass die geöffnete Final-Cut-Timeline live alle Schnitte/Retimings nachvollzieht. Native Brücke muss praktisch getestet werden.
+### v0.4 — Editing DNA: learn from previous films
+- [ ] Catalog/compare old XML projects and backups of same film; evaluate actual scene selection with raw media, only editing structure without sources.
+- [ ] Cut lengths, transitions, speed, audio roles, overlaps, recurring structures; style profiles per film type/period. Compare used/unused ranges to technical analysis; do not infer creative intent from correlations.
+- [ ] Store Cut Replay corrections and revised Final Cut XML as feedback/references; expand error archive and regression tests; no model training required.
+- **Acceptance:** compare several fully linked reference projects meaningfully; expose gaps and reproduce feedback.
 
-### v0.3 – Robuste Medienidentität und optionale eigene Proxys
+### v0.5 — Simple standalone editing interface
+- [ ] Decide native/browser after playback tests. Synchronized multitrack preview, playhead, zoom, trim, split, move, undo/redo, audio selection, project persistence; nondestructive timeline and exact timebase.
+- [ ] Integrate technical suggestions/replay; switch camera/screen sources. Optional multicam, drift correction, shortcuts, proxy playback and basic original-based FFmpeg output.
+- [ ] Continue FCPXML support. Decide effects, titles, color correction and professional rendering independently.
 
-- [ ] Audio-/visuelle Fingerabdrücke für Original, konvertierte Versionen und Duplikate auf anderen Platten ausbauen. Zeitliche Abdeckung, Crop, Speed, gekürzte Versionen unterscheiden; Analyse nicht blind übertragen. Keine sichere Inhaltszuordnung ohne Referenz.
-- [ ] Eigene Proxy-Erzeugung via FFmpeg erst nach Nutzenprüfung: ProRes Proxy/H.264, wählbare Auflösung, Cache, Speicherlimit, Abbruch, Integritätsprüfung, keine Überschreibung.
-- [ ] FCPXML `media-rep` für Original und Proxy mit stabiler Asset-ID. Zeitbasis, Bildrate, Dauer, Orientierung, Audio prüfen; echte Import-/Relink-Tests. Fehlende Originale später wiederverknüpfen, sofern kompatibel.
-- [ ] Proxy-Löschung nur mit ausdrücklicher Bestätigung, ausschließlich selbst erzeugte Cache-Dateien; niemals Originale/als Original genutzte Konvertierungen.
-- **Abnahme:** Original und kompatibler Proxy funktionieren mit Wechsel und Wiederverknüpfung; beschädigte/inkompatible Proxys erkannt.
+### v0.6+ — Optional AI and advanced integration
+- [ ] Evaluate local speech recognition, semantic search and image/content classification only with tangible benefit; measure cost/hardware.
+- [ ] Optional AI chat for creative rough cuts with style references and manual approval; data transfer only after explicit consent, no own model training assumed.
+- [ ] MCP/further native integration only after stable features and FCPXML roundtrip. Develop toward v1.0 based on real workflows.
 
-### v0.4 – Editing DNA: aus alten Filmen lernen
+## 5. Open decisions and risks
+- [ ] Confirm DJI model, direction/consistency of six-hour shift using real files, screen audio/timecode. No guaranteed synchronization without common reference.
+- [ ] Determine XML version and old backup types; manual XML export if required. Check conversions for date, audio, timebase and frame rate.
+- [ ] Decide cache/project storage and permissions; NTFS read-only. Measure index/audio matching performance on Intel Mac, set limits.
+- [ ] Confirm missing originals, multiple copies and filename collisions; finalize UI and repository setup. License: MIT approved by owner.
+- [ ] Test Final Cut playhead bridge and real FCPXML import on Mac; no guaranteed live timeline manipulation.
 
-- [ ] Alte XML-Projekte und Backups desselben Films katalogisieren und vergleichen. Mit Rohmedien tatsächliche Szenenauswahl bewerten, ohne Quellen nur Schnittstruktur.
-- [ ] Schnittlängen, Übergänge, Geschwindigkeit, Audio-Rollen, Überlappungen, wiederkehrende Strukturmerkmale; Stilprofile je Filmtyp und Zeitraum. Genutzte/nicht genutzte Bereiche mit technischer Analyse abgleichen; keine kreativen Absichten aus Korrelationen ableiten.
-- [ ] Korrekturen aus Cut Replay und revidierten Final-Cut-XMLs als Feedback/Referenzen speichern. Fehlerarchiv ausbauen, Regressionstests nutzen; kein Modelltraining voraussetzen.
-- **Abnahme:** Einige vollständig verknüpfte Referenzprojekte sinnvoll vergleichen; Datenlücken sichtbar, Feedback reproduzierbar.
+## 6. Technical references (verify documentation before implementation)
+- [Apple FCPXML](https://developer.apple.com/documentation/professional-video-applications/fcpxml-reference)
+- [Creating FCPXML Documents](https://developer.apple.com/documentation/professional-video-applications/creating-fcpxml-documents)
+- [Content and metadata exchange](https://developer.apple.com/documentation/professional-video-applications/content-and-metadata-exchanges-with-final-cut-pro)
+- [sync-clip](https://developer.apple.com/documentation/professional-video-applications/sync-clip)
+- [media-rep](https://developer.apple.com/documentation/professional-video-applications/media-rep)
+- [asset](https://developer.apple.com/documentation/professional-video-applications/asset)
+- [Final Cut Pro user guide](https://support.apple.com/guide/final-cut-pro/welcome/mac)
+- [FFmpeg](https://ffmpeg.org/documentation.html)
+- [OpenCV](https://docs.opencv.org/)
+- [SciPy](https://docs.scipy.org/doc/scipy/)
+- [Audalign (candidate)](https://github.com/benfmiller/audalign)
 
-### v0.5 – Eigene einfache Schnittoberfläche
+## 7. Prompt for next iteration
 
-- [ ] Native oder Browser-UI nach Wiedergabetests entscheiden. Mehrspurige synchrone Vorschau, Playhead, Zoom, Trimmen, Split, Verschieben, Undo/Redo, Audioauswahl, Projektpersistenz; nichtdestruktive Timeline mit exakter Zeitbasis.
-- [ ] Technische Vorschläge/Replay integrieren; Kamera/Bildschirm als Quellen wechseln. Optional Multicam, Driftkorrektur, Tastenkürzel, Proxy-Wiedergabe und einfache Videoausgabe aus Originalmedien via FFmpeg.
-- [ ] FCPXML weiter unterstützen. Umfang von Effekten, Titeln, Farbkorrektur und professionellem Rendering separat entscheiden.
-
-### v0.6+ – Optionale KI und erweiterte Integration
-
-- [ ] Nur bei konkretem Mehrwert lokale Spracherkennung, semantische Suche und Bild-/Inhaltsklassifikation prüfen, Kosten und Hardwarebedarf messen.
-- [ ] Optional KI-Chat für kreative Rohschnittvorschläge mit Stilreferenzen und manueller Freigabe; Datenübertragung nur nach ausdrücklicher Zustimmung, kein eigenes Modelltraining voraussetzen.
-- [ ] MCP/weitere native Integration erst bei stabilen Kernfunktionen und FCPXML-Roundtrip. Bis v1.0 anhand realer Arbeitsabläufe weiterentwickeln.
-
-## 5. Offene Entscheidungen/Risiken
-
-- [ ] DJI-Modell, Richtung/Konstanz des 6-h-Versatzes anhand echter Dateien prüfen; Screen-Recording-Ton/Timecode klären. Ohne gemeinsame Referenz keine garantierte Synchronisierung.
-- [ ] XML-Version und Arten alter Backups klären; ggf. manueller XML-Export. Konvertierungen auf Datum, Audio, Zeitbasis, Bildrate prüfen.
-- [ ] Cache-/Projektspeicher und Schreibrechte bestimmen; NTFS nur lesend. Index/Audiomatching-Geschwindigkeit am Intel-Mac messen, Ressourcenlimits festlegen.
-- [ ] Fehlende Originale, mehrere Kopien, gleichnamige Dateien bestätigen; endgültigen Namen, UI, Repository und Lizenz gemeinsam festlegen.
-- [ ] Final-Cut-Playhead-Brücke und FCPXML-Import am echten Mac prüfen; keine Live-Timeline-Manipulation als zugesicherte Funktion.
-
-## 6. Technische Referenzen (vor Umsetzung aktuelle Dokumentation prüfen)
-
-- Apple FCPXML: https://developer.apple.com/documentation/professional-video-applications/fcpxml-reference
-- Creating FCPXML Documents: https://developer.apple.com/documentation/professional-video-applications/creating-fcpxml-documents
-- Content and Metadata Exchanges: https://developer.apple.com/documentation/professional-video-applications/content-and-metadata-exchanges-with-final-cut-pro
-- sync-clip: https://developer.apple.com/documentation/professional-video-applications/sync-clip
-- media-rep: https://developer.apple.com/documentation/professional-video-applications/media-rep
-- asset: https://developer.apple.com/documentation/professional-video-applications/asset
-- Final Cut Pro Benutzerhandbuch (Proxy/Optimized Media): https://support.apple.com/guide/final-cut-pro/welcome/mac
-- FFmpeg: https://ffmpeg.org/documentation.html
-- OpenCV: https://docs.opencv.org/
-- SciPy: https://docs.scipy.org/doc/scipy/
-- Audalign (Kandidat): https://github.com/benfmiller/audalign
-
-## 7. Startprompt für Work
-
-> Verwende die beigefügte Editing-DNA-Projekt-TODO v1.2 als einzige verbindliche Aufgabenliste. Prüfe, ob bereits ein Repository oder Code existiert. Beginne ausschließlich mit v0.0.1 (lokaler Start und Testmaterial) bzw. dem ersten noch offenen Arbeitspaket, falls bereits Fortschritt vorhanden ist. Entwickle eine kleine, lokal auf macOS startbare Anwendung mit reproduzierbarer Installation und Medienmetadaten-Anzeige. Berücksichtige die spätere modulare Architektur, einschließlich Cut Replay, aber implementiere die späteren Module noch nicht. Verwende keine KI-API im Betrieb. Lasse Originalmedien unverändert und verwende für automatisierte Tests nur geeignete lokale oder synthetische Testdateien. Übernimm diesen Plan als TODO.md, pflege README.md und CHANGELOG.md und sichere Änderungen nachvollziehbar. Lege kein neues entferntes Repository ohne Freigabe an. Wenn du nicht auf meinen Mac oder Final Cut zugreifen kannst, erstelle die nötigen lokalen Testschritte und kennzeichne sie als offen. Beende den Durchlauf mit dem Ergebnis, Teststatus, Anleitung für mich und nächstem Arbeitspaket samt empfohlener Denkstärke. Keine tägliche Automatisierung und keine späteren Module vorziehen.
+> Use the central plan v1.3 and existing v0.0.1 code. Complete outstanding Mac acceptance first; do not treat confirmed MacBook tests as untested. Then implement only v0.0.2: persistent media index, drive scanning, device profiles, light layout and foundations for flexible media relationships and Cut Replay. Do not advance automatic synchronization, FCPXML import or drag-and-drop. Maintain TODO, README, CHANGELOG and Git; do not create new remotes without approval. Read originals only. Deliver updated code, regression tests, local test instructions and unresolved issues. No daily automation.

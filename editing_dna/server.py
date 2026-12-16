@@ -41,16 +41,16 @@ def sample_entries():
 
 def mac_pick():
     if platform.system() != "Darwin":
-        raise MediaError("Die native Dateiauswahl ist nur auf macOS verfügbar. Bitte einen Pfad eingeben.")
+        raise MediaError("The native picker is available only on macOS. Enter a path instead.")
     try:
-        r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Mediendatei für Editing DNA auswählen")'],
+        r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Choose a media file for Editing DNA")'],
                            capture_output=True, text=True, timeout=180, check=False)
     except (OSError, subprocess.TimeoutExpired) as err:
-        raise MediaError("Dateiauswahl konnte nicht geöffnet werden oder wurde beendet.") from err
+        raise MediaError("The file picker could not open or timed out.") from err
     if r.returncode:
         if "-128" in r.stderr:
             return None
-        raise MediaError("macOS-Dateiauswahl nicht verfügbar. Verwende alternativ das Pfadfeld.")
+        raise MediaError("macOS file picker unavailable. Use the path field instead.")
     return r.stdout.rstrip("\n")
 
 
@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.valid_host():
-            return self.json_response(403, {"error": "Nur lokaler Zugriff erlaubt."})
+            return self.json_response(403, {"error": "Only local access is allowed."})
         route = urlsplit(self.path).path
         if route in ASSETS:
             name, mime = ASSETS[route]
@@ -100,15 +100,15 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/status":
             return self.json_response(200, {"version": __version__, "environment": self.server.status,
                                             "token": self.server.token, "samples": sample_entries()})
-        return self.json_response(404, {"error": "Nicht gefunden."})
+        return self.json_response(404, {"error": "Not found."})
 
     def do_POST(self):
         token = self.headers.get("X-Editing-DNA-Token", "")
         if (not self.valid_host() or self.headers.get("Origin") != self.server.origin
                 or not hmac.compare_digest(token.encode("utf-8"), self.server.token.encode("utf-8"))):
-            return self.json_response(403, {"error": "Nur Anfragen aus der lokalen Oberfläche erlaubt."})
+            return self.json_response(403, {"error": "Only requests from the local interface are allowed."})
         if self.headers.get_content_type() != "application/json":
-            return self.json_response(415, {"error": "JSON erforderlich."})
+            return self.json_response(415, {"error": "JSON required."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_BODY:
@@ -117,12 +117,12 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError()
         except (ValueError, UnicodeError):
-            return self.json_response(400, {"error": "Ungültige Anfrage."})
+            return self.json_response(400, {"error": "Invalid request."})
         route = urlsplit(self.path).path
         if route not in {"/api/inspect", "/api/pick"}:
-            return self.json_response(404, {"error": "Nicht gefunden."})
+            return self.json_response(404, {"error": "Not found."})
         if not self.server.work_lock.acquire(blocking=False):
-            return self.json_response(409, {"error": "Eine Dateiabfrage läuft bereits."})
+            return self.json_response(409, {"error": "A file inspection is already running."})
         try:
             if route == "/api/pick":
                 path = mac_pick()
@@ -145,10 +145,10 @@ def main():
     try:
         server = LocalServer(args.port)
     except (OSError, OverflowError) as err:
-        parser.exit(1, f"Start fehlgeschlagen: {err}. Anderen Port mit --port 8766 wählen.\n")
-    print(f"Editing DNA {__version__}: {server.origin}\nBeenden: Ctrl+C", flush=True)
+        parser.exit(1, f"Startup failed: {err}. Try another port with --port 8766.\n")
+    print(f"Editing DNA {__version__}: {server.origin}\nStop: Ctrl+C", flush=True)
     if not server.status["ffprobe"]:
-        print("Hinweis: FFprobe fehlt. Installation siehe README.md", flush=True)
+        print("FFprobe is missing. See README.md for installation.", flush=True)
     if not args.no_browser:
         webbrowser.open(server.origin)
     try:

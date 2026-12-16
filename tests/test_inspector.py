@@ -81,7 +81,7 @@ class MediaTests(unittest.TestCase):
 
     def test_dependency_missing(self):
         with patch("editing_dna.media.executable", return_value=None):
-            with self.assertRaisesRegex(MediaError,"FFprobe fehlt"):
+            with self.assertRaisesRegex(MediaError,"FFprobe is missing"):
                 inspect_media(str(FIXTURES/"camera/IMG_0001.MOV"))
 
 

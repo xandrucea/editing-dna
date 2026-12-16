@@ -30,26 +30,26 @@ def executable(name):
 
 def local_media_path(value):
     if not isinstance(value, str) or not value.strip() or len(value) > 16384:
-        raise MediaError("Bitte einen gültigen absoluten Dateipfad auswählen.")
+        raise MediaError("Select a valid absolute file path.")
     try:
         path = Path(value).expanduser()
         if not path.is_absolute():
-            raise MediaError("Bitte einen absoluten Pfad angeben.")
+            raise MediaError("Enter an absolute path.")
         if path.suffix.lower() not in MEDIA_EXTENSIONS:
-            raise MediaError("Dieses Dateiformat wird in v0.0.1 nicht untersucht. XML-Import folgt später.")
+            raise MediaError("This file format is not inspected in v0.0.1. XML import is planned.")
         path = path.resolve(strict=True)
         if path.suffix.lower() not in MEDIA_EXTENSIONS or not stat.S_ISREG(path.stat().st_mode):
-            raise MediaError("Bitte eine reguläre Mediendatei auswählen.")
+            raise MediaError("Select a regular media file.")
         return path
     except (OSError, ValueError, RuntimeError) as err:
-        raise MediaError("Datei nicht erreichbar. Ist die Festplatte angeschlossen?") from err
+        raise MediaError("File unavailable. Is the drive connected?") from err
 
 
 def inspect_media(value, timeout=30):
     path = local_media_path(value)
     ffprobe = executable("ffprobe")
     if not ffprobe:
-        raise MediaError("FFprobe fehlt. Bitte zuerst die Installation aus README.md ausführen.")
+        raise MediaError("FFprobe is missing. Follow the installation instructions in README.md.")
     try:
         info = path.stat()
         result = subprocess.run(
@@ -59,22 +59,22 @@ def inspect_media(value, timeout=30):
             stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, check=False,
         )
         if result.returncode:
-            raise MediaError("Datei konnte nicht gelesen werden (ungültig, beschädigt oder nicht unterstütztes Format).")
+            raise MediaError("Cannot read file (invalid, damaged or unsupported format).")
         raw = json.loads(result.stdout)
         streams = raw.get("streams", [])
         if not any(s.get("codec_type") in {"video", "audio"} for s in streams):
-            raise MediaError("Keine Video- oder Audiospur gefunden.")
+            raise MediaError("No video or audio track found.")
         fmt = raw.get("format", {})
         times = [{
-            "source": "Dateisystem: zuletzt geändert (nicht Aufnahmezeit)",
+            "source": "Filesystem: last modified (not recording time)",
             "value": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
         }]
         if hasattr(info, "st_birthtime"):
-            times.append({"source": "Dateisystem: erstellt (nicht Aufnahmezeit)",
+            times.append({"source": "Filesystem: created (not recording time)",
                           "value": datetime.fromtimestamp(info.st_birthtime, timezone.utc).isoformat()})
         # Keep raw metadata and its provenance. Never infer a timezone or correct DJI time here.
         for source, tags in [("Container", fmt.get("tags", {}))] + [
-            ("Spur " + str(s.get("index", "?")), s.get("tags", {})) for s in streams
+            ("Track " + str(s.get("index", "?")), s.get("tags", {})) for s in streams
         ]:
             for key, val in tags.items():
                 if key.lower() in {"creation_time", "date", "com.apple.quicktime.creationdate",
@@ -85,6 +85,6 @@ def inspect_media(value, timeout=30):
                 "has_video": any(s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic") for s in streams),
                 "has_audio": any(s.get("codec_type") == "audio" for s in streams)}
     except subprocess.TimeoutExpired as err:
-        raise MediaError("Metadaten-Abfrage nach 30 Sekunden beendet. Versuche eine andere Datei.") from err
+        raise MediaError("Metadata inspection timed out. Try another file.") from err
     except (OSError, ValueError, TypeError, OverflowError) as err:
-        raise MediaError("Metadaten konnten nicht gelesen werden.") from err
+        raise MediaError("Could not read metadata.") from err

@@ -54,8 +54,8 @@ def generate(stage):
     run("-i", raw, "-c:a", "pcm_s16le", "-write_bext", "1",
         "-metadata", "origination_date=2026-12-15", "-metadata", "origination_time=16:00:00", wav)
     os.utime(wav, (dji_time.timestamp(), dji_time.timestamp()))
-    add("audio/DJI_0001.WAV", "DJI · durchgehende Tonspur", "Audio", {"audio": True, "video": False, "duration": 18, "sample_rate": 48000},
-        source_time=dji_time.isoformat(), note="Synthetischer Geräteversatz +6h; keine reale DJI-Datei.")
+    add("audio/DJI_0001.WAV", "DJI · continuous audio", "Audio", {"audio": True, "video": False, "duration": 18, "sample_rate": 48000},
+        source_time=dji_time.isoformat(), note="Synthetic device offset +6h; not a real DJI recording.")
     for i, offset in enumerate([1, 6, 11], 1):
         rel = f"camera/IMG_{i:04d}.MOV"
         start = DATE + timedelta(seconds=offset)
@@ -63,7 +63,7 @@ def generate(stage):
             "-ss", offset, "-i", raw, "-t", 3, "-c:v", "libx264", "-threads", 1,
             "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
             "-metadata", f"creation_time={start.isoformat()}", stage / rel)
-        add(rel, f"Kamera · IMG_{i:04d}.MOV", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 480, "height": 270, "fps": "25/1"},
+        add(rel, f"Camera · IMG_{i:04d}.MOV", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 480, "height": 270, "fps": "25/1"},
             source_time=start.isoformat(), sync_reference="audio/DJI_0001.WAV", expected_offset_seconds=offset)
     # A same-name video from a different session and unrelated signal.
     rel = "camera_other/IMG_0001.MOV"
@@ -71,25 +71,25 @@ def generate(stage):
         "-f", "lavfi", "-i", "sine=frequency=900:sample_rate=48000", "-t", 3,
         "-c:v", "libx264", "-threads", 1, "-pix_fmt", "yuv420p", "-c:a", "aac",
         "-metadata", "creation_time=2026-12-12T10:00:00Z", stage / rel)
-    add(rel, "Anderes IMG_0001.MOV (Namenskollision)", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 480}, note="Nicht identisch mit camera/IMG_0001.MOV, keine erwartete Zuordnung.")
+    add(rel, "Other IMG_0001.MOV (name collision)", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 480}, note="Not identical to camera/IMG_0001.MOV; no expected match.")
     rel = "screens/screen_recording.mp4"
     run("-f", "lavfi", "-i", "color=c=0x233d5b:s=640x360:r=25,drawbox=x=12:y=12:w=616:h=28:color=white:t=fill,drawbox=x=12:y=54:w=148:h=294:color=gray:t=fill,drawbox=x=178:y=54:w=450:h=294:color=0x6daaa2:t=fill",
         "-ss", 6, "-i", raw, "-t", 3, "-c:v", "libx264", "-threads", 1,
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-metadata", "creation_time=2026-12-15T10:00:06Z", stage / rel)
-    add(rel, "Screen Recording · simuliert", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 640}, sync_reference="audio/DJI_0001.WAV", expected_offset_seconds=6)
+    add(rel, "Screen recording · simulated", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 640}, sync_reference="audio/DJI_0001.WAV", expected_offset_seconds=6)
     rel = "converted/IMG_0001.mp4"
     run("-i", stage / "camera/IMG_0001.MOV", "-map_metadata", "-1", "-vf", "scale=320:180",
         "-c:v", "libx264", "-threads", 1, "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", stage / rel)
-    add(rel, "Konvertiertes IMG_0001.mp4", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 320},
+    add(rel, "Converted IMG_0001.mp4", "Video + Audio", {"video": True, "audio": True, "duration": 3, "width": 320},
         source_variant_of="camera/IMG_0001.MOV", sync_reference="audio/DJI_0001.WAV", expected_offset_seconds=1,
-        note="Container-Metadaten entfernt; Audio bleibt erhalten.")
+        note="Container metadata removed; audio retained.")
     rel = "errors/no_audio.mov"
     run("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25", "-t", 2,
         "-c:v", "libx264", "-threads", 1, "-pix_fmt", "yuv420p", "-an", stage / rel)
-    add(rel, "Video ohne Ton", "Video", {"video": True, "audio": False, "duration": 2})
+    add(rel, "Video without audio", "Video", {"video": True, "audio": False, "duration": 2})
     rel = "errors/damaged.mp4"
     (stage / rel).write_bytes(b"synthetic invalid media fixture\n")
-    add(rel, "Defekte Datei (Negativtest)", "invalid", {"error": True})
+    add(rel, "Damaged file (negative test)", "invalid", {"error": True})
     # Minimal synthetic XML for the later parser; deliberately not claimed as FCP-validated.
     rel = "xml/old_project.fcpxml"
     uri = "file:///Volumes/Editing-DNA-Test/camera/IMG_0001.MOV"
@@ -100,8 +100,8 @@ def generate(stage):
         '</resources><library><event name="Fixture"><project name="Old project"><sequence format="r1" duration="2s">'
         '<spine><asset-clip name="IMG_0001.MOV" ref="r2" offset="0s" start="1s" duration="2s"/></spine>'
         '</sequence></project></event></library></fcpxml>\n', encoding="utf-8")
-    add(rel, "Altes Projekt · synthetische FCPXML 1.8", "xml", {"xml_version": "1.8", "duration": 2},
-        note="Nur Parser-Testmaterial, kein echter FCP-Export; Absichtlich nicht erreichbarer synthetischer Medienpfad für späteren Relink-Test. In Final Cut nicht validiert.")
+    add(rel, "Old project · synthetic FCPXML 1.8", "xml", {"xml_version": "1.8", "duration": 2},
+        note="Parser fixture only, not a real FCP export; deliberately unavailable synthetic media path for later relinking. Not validated in Final Cut.")
     raw.unlink()
     manifest = {"schema": 1, "synthetic": True, "device_time_offset_hours": 6, "files": records}
     (stage / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
@@ -109,16 +109,16 @@ def generate(stage):
 
 def main():
     if OUT.exists():
-        raise SystemExit("fixtures/ existiert bereits. Es wird nichts überschrieben. Bei Bedarf umbenennen und erneut starten.")
+        raise SystemExit("fixtures/ already exists. Nothing will be overwritten. Rename it before regenerating if needed.")
     if not shutil.which("ffmpeg"):
-        raise SystemExit("FFmpeg fehlt. Siehe README.md.")
+        raise SystemExit("FFmpeg missing. See README.md.")
     stage = Path(tempfile.mkdtemp(prefix=".fixtures-", dir=ROOT))
     try:
         generate(stage)
         if OUT.exists():
-            raise SystemExit("fixtures/ existiert bereits.")
+            raise SystemExit("fixtures/ already exists.")
         stage.rename(OUT)
-        print(f"Testmaterial erstellt: {OUT}")
+        print(f"Sample media created: {OUT}")
     finally:
         if stage.exists():
             shutil.rmtree(stage)
