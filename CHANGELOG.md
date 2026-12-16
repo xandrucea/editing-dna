@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.0.2.3 — 2026-12-17
+
+- Actual local browser media player: the previous release displayed a file-type glyph and loaded only metadata. New capability-scoped read-only HTTP streaming supports MIME, HEAD, full and single-range responses with source identity and fingerprint checks. Explicit loading, ready, playback and error states; XML has no player. Browser codec support varies; no automatic conversion or cache.
+- Compact two-line archive rows with path ellipsis/tooltips, vector media/storage icons and OS-reported internal/external location when known. Desktop sticky, independently scrolling inspector; main video/audio metrics and collapsed technical details. Stronger light-theme contrast and persistent error notifications.
+- Expandable persistent chronological scan history: per-run source/mode and added/updated/reused counts, older unknowns retained, status, duration and errors; backward-compatible additive SQLite v2 tables and index.
+- 40/40 Python tests and 10/10 JS behavior checks passed, including HTTP seeking and actual FFmpeg decode of generated video/audio through the server, source integrity, history/restart and v2 compatibility. Playwright smoke extended; Chromium executable unavailable. Real Mac browser playback, codecs, layout and drive classification remain open.
+- No original media modified; no FCPXML import, matching, timeline or development automation.
+
 ## v0.0.2.2 — 2026-12-16
 
 - Visible scan mode cards, mode-specific start action and advanced exclusions/confirmations.

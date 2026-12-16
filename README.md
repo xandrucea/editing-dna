@@ -4,16 +4,17 @@
 
 Editing DNA is a macOS-oriented project for filmmakers who work with scattered archives, camera footage, external microphones and screen recordings. It aims to turn raw media into editable projects for Final Cut Pro without changing the source files.
 
-**Current version: v0.0.2.2 · Interaction and usability.** Media management is working; matching and automatic editing are not yet implemented.
+**Current version: v0.0.2.3 · Archive refinement and media playback.** Media management is working; matching and automatic editing are not yet implemented.
 
 ## What works today
 
-- Inspect video/audio files locally using FFprobe.
+- Inspect video/audio files locally using FFprobe and play browser-supported formats with native media controls, seeking and explicit playback status.
 - Explicitly add files or recursively scan chosen folders and drives. Metadata is persisted in SQLite without copying media.
 - Reuse previously inspected files when size and modification time are unchanged.
 - Track known drives, offline entries and scan sources. Filter by type, drive, availability, modified date, metadata state and search.
 - Catalog FCPXML/XML, FCPXMLD and Final Cut library/backup packages without opening their internal media or importing timelines.
-- Light theme (default), optional dark mode, list/grid views, collapsible inspector, separate synthetic test media.
+- Light theme (default), optional dark mode, dense list/grid views, sticky compact inspector with collapsible details, separate synthetic test media. Storage/type icons distinguish known internal/external drives, unavailable and unknown locations.
+- Expandable chronological scan history with persistent per-run mode, counts and source location for new runs.
 - Manual device time profiles with date ranges and an unknown offset option; show corrected times separately from originals.
 - Database foundations for flexible session memberships, variants and Cut Replay operation history; no matching, editing or replay UI yet.
 
@@ -25,6 +26,7 @@ Editing DNA is a macOS-oriented project for filmmakers who work with scattered a
 | 0.0.2 | Persistent catalog, external drives, light UI, flexible relationship schema |
 | 0.0.2.1 | Safe archive migration, drive reconnection, scan modes, queue, diagnostics |
 | 0.0.2.2 | Visible scan modes, action feedback, grouped scan history |
+| 0.0.2.3 | Read-only media playback, compact archive/inspector, persistent scan history |
 | 0.0.3–0.0.5 | FCPXML import/relinking, DJI audio matching, screen recordings and sessions |
 | 0.0.6–0.1.0 | Project assembly, operation history, FCPXML export and proxy workflow |
 | 0.2 | Motion/stillness analysis, Cut Replay and feedback archive |
@@ -74,7 +76,26 @@ On Linux the database defaults to `$XDG_DATA_HOME/editing-dna/catalog.sqlite3` (
 
 **Updating from v0.0.2:** stop the old server first. On first startup, schema v1 is backed up using SQLite's backup API to `catalog.sqlite3.before-v2` (numbered suffix if the filename exists), then migrated to v2. Keep the backup private and do not delete the existing database. Proven live APFS aliases are normalized/merged without decoding media; old IDs and relationship references are preserved, and historical sources may remain as alias history. Unverified or conflicting records stay separate. Review repair results in Drives. Do not downgrade against the migrated database.
 
-The catalog stores references, size, timestamps and FFprobe metadata. Original files are read-only; the OS may update access times. Directory walks skip symlinks, known cache/media directories and the contents of FCP packages; hidden and private application folders depend on the selected scan mode. Scan only explicitly selected paths, not all connected media. No file uploads, transcoding, analysis, remote service or AI API. The server binds to loopback only; do not expose it publicly.
+The catalog stores references, size, timestamps and FFprobe metadata. Original files are read-only; the OS may update access times. Directory walks skip symlinks, known cache/media directories and the contents of FCP packages; hidden and private application folders depend on the selected scan mode. Scan only explicitly selected paths, not all connected media. No file uploads, automatic transcoding, analysis, remote service or AI API. Playback reads the explicitly selected source over loopback HTTP using short-lived opaque capability URLs, MIME types and single byte ranges; files are not copied to the browser's persistent storage by the application. The server binds to loopback only; do not expose it publicly.
+
+## Media playback and scan history (v0.0.2.3)
+
+Selecting an archive entry opens the Inspector. The previous version had a video-type glyph and a metadata loading notice, but no actual media element or streaming endpoint. This release adds both, with native play/pause/seek controls. Playback starts only when you press Play. A supported video or audio file is read directly from its original location, with bounded-memory HTTP byte ranges. No transcoding or preview cache is created. XML and Final Cut packages have no player. For unsupported browser codecs/containers (e.g. some MOV/HEVC/ProRes or camera formats), the inspector shows an error; try Safari or another compatible browser. If direct playback is insufficient, an explicitly requested bounded preview conversion is a possible later enhancement, not implemented here.
+
+The Inspector follows desktop scrolling and has its own scroll area; the four main video values are followed by collapsible technical/file/storage/profile details. Image cataloging is not added in this release. Drive location is based on the OS-reported `Internal` flag when available; otherwise unknown, not guessed from a mount name. Offline drives retain their last reported location.
+
+Expand **Scan history** in the sidebar. Each run is stored once (newest first; older entries available through Show older scans). New runs persist the original scan path, label, mode and distinct counts: added means a newly indexed path; updated means an existing path was reprocessed (including metadata retries within scans); reused means existing successful metadata was reused. These are catalog counts, not content fingerprints. A manually added file is not a new scan. Older scan runs lack these snapshots: unknown fields are explicitly labeled, and any displayed fallback source location is the current one. Interrupted runs have unknown exact duration. The additive SQLite v2 extension creates two new tables and an index without rewriting old records or raising user_version. Older v2 clients can still read/write the original tables; runs created by them have unknown detail counts.
+
+## Local acceptance test for v0.0.2.3
+
+1. Stop the existing server, pull with `git pull --ff-only`, start with `./start.command`. Keep the existing database; no rescan is required.
+2. Select an online MP4/H.264 video; press Play, pause and seek. Select a DJI WAV and listen; switch quickly between several media entries and verify the inspector and player stay in sync.
+3. Select XML/FCPXML (no media player), an unavailable drive entry (clear offline message), and an unsupported codec if available (readable error rather than silent failure).
+4. Scroll a long list and select a visible row. Check the right Inspector stays visible on desktop, its own details scroll, the original list position remains, and long paths are truncated with a full path tooltip.
+5. Expand Scan history. Repeat a small scan with unchanged files, add/modify a disposable copy and scan again. Check counts, modes, dates, restart persistence and that old runs don't invent counts.
+6. Verify dark/light contrast and compact list on your MacBook, error dismissal, and real internal/external/unknown drive icons. Inspect media metadata and profile controls in collapsed sections.
+
+Automated tests: 40 Python regressions (including HTTP full/range/suffix/HEAD, origin guards, file changes, disconnected sources, actual FFmpeg video/audio decode over HTTP, history persistence and legacy v2 compatibility) and 10 dependency-free JS behavior checks passed on Linux. An actual browser smoke test was attempted; the Chromium executable is unavailable in this environment. UI layout, native browser playback/codec support, Safari and real macOS drive classification require local acceptance.
 
 ## Local acceptance test for v0.0.2.2
 

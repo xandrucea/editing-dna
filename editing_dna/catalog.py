@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from .media import MEDIA_EXTENSIONS, MediaError, inspect_media
 from .volumes import identify, canonical_path, mounted_volumes
-from .migration import V2, backup_database, merge_file
+from .migration import V2, V2_HISTORY, backup_database, merge_file
 
 SCHEMA_VERSION = 2
 PACKAGE_EXTENSIONS = {".fcpbundle", ".fcpxmld"}
@@ -146,7 +146,7 @@ class Catalog:
         self.migrate()
         self.repair_aliases()
         with self.db() as db:
-            db.execute("UPDATE scan_runs SET status='interrupted',finished_at=? WHERE status IN ('running','paused')", (now(),))
+            db.execute("UPDATE scan_runs SET status='interrupted',finished_at=? WHERE status IN ('running','paused','cancelling')", (now(),))
             db.execute("UPDATE pending_actions SET status='queued' WHERE status='running'")
 
     @contextmanager
@@ -171,6 +171,7 @@ class Catalog:
                 db.executescript("BEGIN IMMEDIATE;\n"+V2+f"\nPRAGMA user_version={SCHEMA_VERSION}; COMMIT;")
             elif version != SCHEMA_VERSION:
                 raise CatalogError("This database uses an unsupported schema version. Do not overwrite it.")
+            db.executescript("BEGIN IMMEDIATE;\n"+V2_HISTORY+"\nCOMMIT;")
 
     def path_for(self, value):
         if not isinstance(value, str) or not value.strip() or len(value) > 16384:
@@ -216,7 +217,14 @@ class Catalog:
                 ON CONFLICT(identity_key) DO UPDATE SET root=excluded.root,label=excluded.label,
                 identity_type=excluded.identity_type,filesystem=excluded.filesystem,online=1,last_checked=excluded.last_checked""",
                        (ident, volume.key, volume.name, str(root), volume.identity_type, volume.filesystem, now()))
+            self.save_location(db, ident, volume)
         return ident, root, relative
+
+    @staticmethod
+    def save_location(db, ident, volume):
+        location = volume.location if volume.location in {"internal","external"} else "unknown"
+        db.execute("INSERT INTO volume_locations VALUES(?,?) ON CONFLICT(volume_id) DO UPDATE SET location=excluded.location",
+                   (ident,location))
 
     def refresh_volumes(self):
         # Serialize refreshes. Do not recatalog disk contents.
@@ -242,6 +250,7 @@ class Catalog:
                     if match and not db.execute("SELECT 1 FROM volumes WHERE identity_key=? AND id<>?",(match.key,row["id"])).fetchone():
                         db.execute("""UPDATE volumes SET root=?,label=?,identity_key=?,identity_type=?,filesystem=?,online=1,last_checked=? WHERE id=?""",
                                    (str(match.root),match.name,match.key,match.identity_type,match.filesystem,now(),row["id"]))
+                        self.save_location(db,row["id"],match)
                     else:
                         db.execute("UPDATE volumes SET online=0,last_checked=? WHERE id=?",(now(),row["id"]))
         return self.volumes()
@@ -328,6 +337,7 @@ class Catalog:
                         raise CatalogError("Sample paths or file metadata do not match. No catalog changes made.")
                 db.execute("UPDATE volumes SET identity_key=?,root=?,label=?,identity_type=?,filesystem=?,online=1,last_checked=? WHERE id=?",
                            (v.key,str(v.root),v.name,v.identity_type,v.filesystem,now(),ident))
+                self.save_location(db,ident,v)
                 db.execute("INSERT INTO repair_events VALUES(?,?,?)",(uid(),now(),f"Manual drive reconnection; {len(rows)} unchanged sample file(s) verified by size and modification time."))
             return self.volumes()
         finally:
@@ -348,6 +358,7 @@ class Catalog:
                     last = db.execute("SELECT status,seen,probed,reused,errors,detail FROM scan_runs WHERE source_id=? ORDER BY started_at DESC LIMIT 1",(source["id"],)).fetchone()
                     source["latest_run"] = dict(last) if last else None
                 row["historical_alias"]=bool(db.execute("SELECT 1 FROM volume_aliases WHERE old_id=?",(row["id"],)).fetchone())
+                row["location"]=(db.execute("SELECT location FROM volume_locations WHERE volume_id=?",(row["id"],)).fetchone() or ["unknown"])[0]
                 row.pop("identity_key", None)
         return rows
 
@@ -402,6 +413,11 @@ class Catalog:
             if source_id:
                 db.execute("""INSERT INTO scan_members VALUES(?,?,?) ON CONFLICT(source_id,file_id)
                               DO UPDATE SET last_run=excluded.last_run""", (source_id, ident, run_id))
+                # Counts committed with the entry survive an interrupted scan.
+                db.execute("UPDATE scan_run_details SET added=added+?,updated=updated+? WHERE run_id=?",
+                           (int(existing is None),int(existing is not None and not unchanged),run_id))
+                db.execute("UPDATE scan_runs SET seen=seen+1,probed=probed+?,reused=reused+?,errors=errors+? WHERE id=?",
+                           (int(not unchanged),int(unchanged),int(state=="error"),run_id))
         return ident, unchanged, state == "error"
 
     def validate_file(self,value):
@@ -590,6 +606,8 @@ class Catalog:
                 db.execute("INSERT INTO scan_sources(id,volume_id,relative_path,mode,exclusions) VALUES(?,?,?,?,?) ON CONFLICT(volume_id,relative_path) DO UPDATE SET mode=excluded.mode,exclusions=excluded.exclusions", (sid,vid,rel,mode,json.dumps([str(x.relative_to(path)) for x in excluded])))
                 rid = uid()
                 db.execute("INSERT INTO scan_runs(id,source_id,started_at,status) VALUES(?,?,?,?)",(rid,sid,now(),"running"))
+                db.execute("INSERT INTO scan_run_details(run_id,source_path,volume_label,mode) VALUES(?,?,?,?)",
+                           (rid,str(path),v.name,mode))
             self.stop_event.clear()
             self.pause_event.clear()
             with self.job_lock:
@@ -600,6 +618,28 @@ class Catalog:
         except BaseException:
             self.scan_lock.release()
             raise
+
+    def scan_history(self, page=0):
+        """One persistent record per accepted run, newest first; 20 per page."""
+        if type(page) is not int or not 0 <= page <= 100000:
+            raise CatalogError("Invalid history page.")
+        with self.db() as db:
+            total=db.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0]
+            rows=db.execute("""SELECT r.*,d.source_path,d.volume_label,d.mode,d.added,d.updated,
+                         v.root,s.relative_path,v.label AS current_label FROM scan_runs r
+                         JOIN scan_sources s ON s.id=r.source_id JOIN volumes v ON v.id=s.volume_id
+                         LEFT JOIN scan_run_details d ON d.run_id=r.id
+                         ORDER BY r.started_at DESC,r.id DESC LIMIT 20 OFFSET ?""",(20*page,)).fetchall()
+        items=[]
+        for row in rows:
+            item=dict(row)
+            item["historical_location_known"]=item["source_path"] is not None
+            if item["source_path"] is None:
+                item["source_path"]=str(Path(item["root"])/item["relative_path"])
+                item["volume_label"]=item["current_label"]
+            item.pop("root");item.pop("relative_path");item.pop("current_label")
+            items.append(item)
+        return {"items":items,"total":total,"page":page}
 
     def scan_status(self):
         with self.job_lock:
@@ -718,8 +758,8 @@ class Catalog:
 
     def get_file(self, ident):
         with self.db() as db:
-            row = db.execute("""SELECT f.*,v.root,v.online,v.label AS volume_label,fd.profile_id FROM files f
-                JOIN volumes v ON f.volume_id=v.id LEFT JOIN file_devices fd ON fd.file_id=f.id WHERE f.id=?""",(ident,)).fetchone()
+            row = db.execute("""SELECT f.*,v.root,v.online,v.label AS volume_label,COALESCE(l.location,'unknown') AS location,fd.profile_id FROM files f
+                JOIN volumes v ON f.volume_id=v.id LEFT JOIN volume_locations l ON l.volume_id=v.id LEFT JOIN file_devices fd ON fd.file_id=f.id WHERE f.id=?""",(ident,)).fetchone()
             if not row:
                 alias=db.execute("SELECT file_id FROM file_aliases WHERE alias_id=?",(ident,)).fetchone()
                 if alias:
@@ -796,9 +836,9 @@ class Catalog:
         with self.db() as db:
             total=db.execute("SELECT COUNT(*) FROM files f JOIN volumes v ON f.volume_id=v.id"+where,params).fetchone()[0]
             rows=db.execute("""SELECT f.id,f.name,f.kind,f.size_bytes,f.mtime_ns,f.probe_state,f.error,f.present,
-                     f.volume_id,f.relative_path,v.root,v.label AS volume_label,v.online,
+                     f.volume_id,f.relative_path,v.root,v.label AS volume_label,v.online,COALESCE(l.location,'unknown') AS location,
                      f.metadata
-                     FROM files f JOIN volumes v ON f.volume_id=v.id"""+where+
+                     FROM files f JOIN volumes v ON f.volume_id=v.id LEFT JOIN volume_locations l ON l.volume_id=v.id"""+where+
                      " ORDER BY f.name COLLATE NOCASE,f.id LIMIT 100 OFFSET ?",params+[page*100]).fetchall()
         items=[]
         for row in rows:

@@ -7,7 +7,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2.2</span></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2.3</span></div>
   <div class="top-actions"><span class="local"><span class="dot"></span> Local · Originals read-only</span><button id="theme" class="quiet" type="button" aria-label="Toggle dark mode">Dark mode</button><button id="toggle-inspector" class="quiet" type="button" aria-expanded="true">Hide inspector</button></div>
 </header>
 <div id="layout" class="layout">
@@ -19,6 +19,11 @@
       <button class="nav" data-view="matches" type="button"><span aria-hidden="true">⇄</span> Matches <small>Later</small></button>
       <button class="nav" data-view="projects" type="button"><span aria-hidden="true">▦</span> Projects <small>Later</small></button>
     </nav>
+    <details id="scan-history" class="history-sidebar">
+      <summary>Scan history <span id="history-count" class="count"></span></summary>
+      <div id="history-items" class="history-items"><p class="small muted">Loading history…</p></div>
+      <button id="history-more" class="quiet" type="button" hidden>Show older scans</button>
+    </details>
     <div class="section-label spaced">Tools</div>
     <nav aria-label="Tools"><button class="nav" data-view="tools" type="button"><span aria-hidden="true">◉</span> Media inspector</button><button class="nav" data-view="profiles" type="button"><span aria-hidden="true">◷</span> Device profiles</button></nav>
     <div class="sidebar-bottom"><span class="section-label">Environment</span><div id="dependency"><span class="muted small">Checking …</span></div></div>
@@ -70,11 +75,16 @@
     <div class="inspector-head"><h2>Inspector</h2><span id="selection-status" class="muted small">No selection</span></div>
     <section id="empty" class="empty"><div class="empty-icon">▱</div><h2>No file selected</h2><p class="muted">Select an archive item or inspect a source with Tools.</p></section>
     <section id="result" hidden aria-label="Media information">
-      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p class="muted small break" id="filepath"></p><p id="record-status" class="small break"></p><button id="retry-metadata" type="button" class="secondary" hidden>Retry metadata</button><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
+      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p id="record-status" class="small break"></p><button id="retry-metadata" type="button" class="secondary" hidden>Retry metadata</button><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
+      <section id="preview-panel" class="preview-panel" hidden aria-label="Media preview">
+        <div id="preview-media"></div><p id="preview-status" class="small muted" role="status"></p><button id="preview-retry" class="secondary" type="button" hidden>Retry preview</button>
+      </section>
       <div class="metrics" id="metrics"></div>
-      <section id="assign-panel" class="inspector-section" hidden><h3>Device profile</h3><select id="assign-profile" aria-label="Device profile"><option value="">No profile</option></select><button id="assign-save" class="secondary" type="button">Apply profile</button></section>
-      <section class="inspector-section" id="tracks-panel"><div class="panel-head"><h3>Tracks</h3><span class="muted small" id="track-count"></span></div><div id="tracks"></div></section>
-      <section class="inspector-section" id="times-panel"><h3>Timestamps</h3><p class="muted small">Original time and optional manual correction.</p><div id="times"></div></section>
+      <details class="inspector-section" id="file-panel"><summary>File information</summary><p class="muted small break" id="filepath"></p><div id="file-info"></div></details>
+      <details class="inspector-section" id="assign-panel" hidden><summary>Device profile</summary><select id="assign-profile" aria-label="Device profile"><option value="">No profile</option></select><button id="assign-save" class="secondary" type="button">Apply profile</button></details>
+      <details class="inspector-section" id="tracks-panel"><summary>Technical metadata <span class="muted small" id="track-count"></span></summary><div id="tracks"></div></details>
+      <details class="inspector-section" id="times-panel"><summary>Timestamps</summary><p class="muted small">Original time and optional manual correction.</p><div id="times"></div></details>
+      <details class="inspector-section" id="storage-panel" hidden><summary>Scan &amp; storage details</summary><div id="storage-info"></div></details>
       <details class="inspector-section" id="raw-panel"><summary>Raw metadata (JSON)</summary><pre id="raw"></pre></details>
     </section>
   </aside>

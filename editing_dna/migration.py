@@ -27,6 +27,22 @@ CREATE TABLE repair_events (
 """
 
 
+# Additive schema-v2 extension: older v2 clients can still read/write their original
+# tables. Runs created by them have no detail row; never infer historical counts.
+V2_HISTORY = """
+CREATE TABLE IF NOT EXISTS scan_run_details (
+ run_id TEXT PRIMARY KEY REFERENCES scan_runs(id),
+ source_path TEXT NOT NULL, volume_label TEXT NOT NULL, mode TEXT NOT NULL,
+ added INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS volume_locations (
+ volume_id TEXT PRIMARY KEY REFERENCES volumes(id),
+ location TEXT NOT NULL CHECK(location IN ('internal','external','unknown'))
+);
+CREATE INDEX IF NOT EXISTS scan_runs_started ON scan_runs(started_at DESC,id);
+"""
+
+
 def backup_database(conn, path):
     """Use SQLite backup API (includes WAL contents) and never overwrite backups."""
     path = Path(path)

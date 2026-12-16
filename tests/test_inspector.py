@@ -123,7 +123,7 @@ class HTTPTests(unittest.TestCase):
         status,body,_=self.request("GET","/api/status")
         self.assertEqual(status,200)
         data=json.loads(body)
-        self.assertEqual(data["version"],"0.0.2.2")
+        self.assertEqual(data["version"],"0.0.2.3")
         self.assertTrue(data["samples"])
         self.assertEqual(data["token"], self.server.token)
 

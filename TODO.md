@@ -1,6 +1,6 @@
 # Editing DNA — central project roadmap
 
-**Plan v1.3 · 2026-12-16 · Public English edition · v0.0.2.2 interaction update implemented; remaining local acceptance pending.**
+**Plan v1.3 · 2026-12-17 · Public English edition · v0.0.2.3 archive refinement implemented; remaining local acceptance pending.**
 
 This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement. Maintain only this TODO as the authoritative development plan.
 
@@ -84,6 +84,19 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 - [x] Python regressions and dependency-free JavaScript behavior tests; optional browser smoke test extended.
 - [ ] **Local acceptance:** verify visible modes, scan and refresh feedback, fade/dismiss, guarded repeat clicks, queue completion, drive history expansion and responsive layout in Safari/Chrome. Browser executable unavailable in test environment; local visual verification required.
 - **Scope:** UI only; no new DB migration, media matching, FCPXML parsing or automation.
+
+- **Owner follow-up:** persistent error messages are confirmed useful. Selection displayed a play-like media-type icon but metadata only; requested compact list, stronger contrast, visible inspector and scan history.
+
+### v0.0.2.3 — Archive refinement and media playback
+
+- [x] Diagnose previous issue: no player or media endpoint existed (not a verified codec failure). Add read-only video/audio preview, explicit controls and states; token-authorized expiring URLs, MIME and HTTP single-range support. Verify source identity and size/mtime before serving, reject stale/replaced files, no XML player. No automatic transcoding or cache.
+- [x] Sticky, independently scrolling desktop Inspector; compact primary resolution/fps/size/duration (audio-specific values), collapsible file, technical, timestamps, profile, storage and raw metadata; selection/preview race guards.
+- [x] Denser two-line archive rows, ellipsized path with full path tooltip, distinctive vector type and storage icons. Internal/external reported by diskutil; unavailable/unknown explicit. No image cataloging.
+- [x] Expandable chronological sidebar history with pagination and persistent per-run added/updated/reused, errors, mode, source and status; preserve unknown historical values. Additive backward-compatible SQLite v2 extension (no version bump).
+- [x] Darker text and clearer sidebar/inspector contrast; retain feedback and manually dismissed errors.
+- [x] 40 Python tests and 10 JS behavior checks pass; FFmpeg decoded synthetic video and audio over actual HTTP, including seek. Browser smoke test extended but Chromium executable unavailable.
+- [ ] **Local acceptance:** real browser playback and codec compatibility, sticky inspector, compact layout, offline media, scan history, real drive classification and remaining 0.0.2.1/0.0.2.2 acceptance.
+- **Scope:** no automatic preview conversion, image cataloging, FCPXML parsing, audio matching, Cut Replay execution or development automation.
 
 ### v0.0.3 — FCPXML import and relinking
 
@@ -221,4 +234,4 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 
 ## 7. Prompt for next iteration
 
-> Use the central plan v1.3 and the current GitHub code v0.0.2.2. Confirm outstanding local acceptance of v0.0.2.1 and v0.0.2.2 before continuing. Then implement only v0.0.3: read-only FCPXML import, version handling, archive candidate search and explicit relinking status. Never overwrite source XML or edit Final Cut libraries directly. Do not advance audio matching, drag-and-drop or FCPXML export. Maintain TODO, README, CHANGELOG and Git; original media read-only. Deliver regression tests, local test instructions and unresolved issues. No daily automation.
+> Use the central plan v1.3 and the current GitHub code v0.0.2.3. Confirm outstanding local acceptance of v0.0.2.1 through v0.0.2.3 before continuing. Then implement only v0.0.3: read-only FCPXML import, version handling, archive candidate search and explicit relinking status. Never overwrite source XML or edit Final Cut libraries directly. Do not advance audio matching, drag-and-drop or FCPXML export. Maintain TODO, README, CHANGELOG and Git; original media read-only. Deliver regression tests, local test instructions and unresolved issues. No daily automation.

@@ -17,6 +17,7 @@ class Volume:
     identity_type: str
     filesystem: str = ""
     legacy_keys: tuple = ()
+    location: str = "unknown"
 
 
 def canonical_path(path, data_root=None, darwin=None):
@@ -69,7 +70,8 @@ def identify(path):
                     alternate = ("partition-uuid:" + str(partition_uuid).lower(),) if partition_uuid and volume_uuid else ()
                     return Volume(key,root,info.get("VolumeName") or name,
                                   "uuid" if volume_uuid else "partition-uuid",
-                                  info.get("FilesystemType") or "", (fallback, *alternate))
+                                  info.get("FilesystemType") or "", (fallback, *alternate),
+                                  "internal" if info.get("Internal") is True else "external" if info.get("Internal") is False else "unknown")
         except (OSError, KeyError, ValueError, subprocess.SubprocessError, plistlib.InvalidFileException):
             pass
     return Volume(fallback, root, name, "fallback")

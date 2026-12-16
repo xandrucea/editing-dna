@@ -1,4 +1,4 @@
-"""Small loopback-only browser UI. No upload, no media-serving endpoint."""
+"""Small loopback-only browser UI with capability-scoped read-only previews."""
 import argparse
 import hmac
 import json
@@ -16,6 +16,7 @@ from . import __version__
 from .environment import inspect_environment
 from .media import MediaError, inspect_media
 from .catalog import Catalog, CatalogError, default_database
+from .playback import Previews, byte_range
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
@@ -67,6 +68,7 @@ class LocalServer(ThreadingHTTPServer):
         self.origin = f"http://{self.host}"
         self.status = inspect_environment()
         self.work_lock = threading.Lock()
+        self.previews = Previews()
         try:
             self.catalog = catalog or Catalog(database or default_database(), fixtures=FIXTURES)
             self.catalog.refresh_volumes()
@@ -94,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(content)
 
@@ -109,6 +111,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.json_response(403, {"error": "Only local access is allowed."})
         route = urlsplit(self.path).path
+        if route.startswith("/api/preview/"):
+            return self.preview_get(route, head=False)
         if route in ASSETS:
             name, mime = ASSETS[route]
             return self.send_content(200, (STATIC / name).read_bytes(), mime)
@@ -116,6 +120,68 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(200, {"version": __version__, "environment": self.server.status,
                                             "token": self.server.token, "samples": sample_entries()})
         return self.json_response(404, {"error": "Not found."})
+
+    def do_HEAD(self):
+        if not self.valid_host():
+            self.send_error(403)
+            return
+        route = urlsplit(self.path).path
+        if route.startswith("/api/preview/"):
+            return self.preview_get(route, head=True)
+        self.send_error(404)
+
+    def preview_get(self, route, head=False):
+        # HTML media elements cannot send custom token headers. A random ticket,
+        # issued by a token-authenticated POST, authorizes this exact file only.
+        if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none")
+                or self.headers.get("Origin") not in (None, self.server.origin)):
+            self.send_error(403)
+            return
+        try:
+            source, length, mime = self.server.previews.open(route.removeprefix("/api/preview/"))
+        except CatalogError:
+            self.send_error(404)
+            return
+        except OSError:
+            self.send_error(410)
+            return
+        with source:
+            header = self.headers.get("Range")
+            try:
+                start, end = byte_range(header, length)
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{length}")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(206 if header is not None else 200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(end-start+1))
+            self.send_header("Accept-Ranges", "bytes")
+            if header is not None:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{length}")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.end_headers()
+            if head:
+                return
+            try:
+                source.seek(start)
+                remaining = end-start+1
+                while remaining:
+                    chunk = source.read(min(256*1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+            except (OSError, ConnectionError):
+                # Browser seeks and selection changes routinely abort transfers.
+                return
 
     def do_POST(self):
         token = self.headers.get("X-Editing-DNA-Token", "")
@@ -149,7 +215,12 @@ class Handler(BaseHTTPRequestHandler):
                 path = data.get("path")
             if route in {"/api/pick-folder", "/api/pick-path"}:
                 return self.json_response(200, {"path": path})
-            return self.json_response(200, {"media": inspect_media(path)})
+            media = inspect_media(path)
+            try:
+                preview = self.server.previews.inspected(media)
+            except (CatalogError, MediaError, OSError):
+                preview = None
+            return self.json_response(200, {"media": media, "preview": preview})
         except MediaError as err:
             return self.json_response(422, {"error": str(err)})
         finally:
@@ -161,6 +232,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == "list":
                 result = c.listing(data)
+            elif action == "preview":
+                result = self.server.previews.issue(c, data.get("id"))
+            elif action == "history":
+                result = c.scan_history(data.get("page", 0))
             elif action == "entry":
                 result = c.get_file(data.get("id"))
             elif action == "add":

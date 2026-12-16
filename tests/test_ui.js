@@ -18,6 +18,8 @@ class Element {
   removeAttribute(k){delete this.attributes[k];}
   addEventListener(k,fn){this.listeners[k]=fn;}
   querySelector(){return new Element();}
+  pause(){this.paused=true;}
+  load(){}
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);}
 }
 const ids=new Map(),mode=new Element("input");mode.value="smart";
@@ -25,7 +27,7 @@ const timers=new Map();let sequence=0;
 const document={
   getElementById:id=>{if(!ids.has(id))ids.set(id,new Element());return ids.get(id);},
   querySelector:()=>mode,querySelectorAll:()=>[],
-  createElement:tag=>new Element(tag),documentElement:new Element("html")
+  createElement:tag=>new Element(tag),createElementNS:(ns,tag)=>new Element(tag),documentElement:new Element("html")
 };
 const context=vm.createContext({document,console,Option:Element,localStorage:{getItem:()=>null,setItem(){}},
   setTimeout:(fn,ms)=>{const id=++sequence;timers.set(id,{fn,ms});return id;},
@@ -92,4 +94,50 @@ const notifications=document.getElementById("notifications");
   assert.equal(rows[0].children[0].children[1].textContent,"Smart scan");
   assert.equal(rows[1].children[0].children[1].textContent,"Deep scan");
   console.log("PASS alternate-path history grouping preserves both modes and source rows");
+
+  // A slow first selection must never replace a newer video/audio element.
+  const rec=(id,kind="video",availability="online")=>({id,kind,availability,path:"/test/"+id,probe_state:"ready"});
+  context.videoA=rec("a");context.audioB=rec("b","audio");
+  let resolveA;
+  context.previewApi=(action,data)=>data.id==="a"?new Promise(resolve=>{resolveA=resolve;}):Promise.resolve({url:"/api/preview/b"});
+  evaluate("catalog=previewApi");
+  const a=evaluate("loadPreview(null,videoA)");
+  await evaluate("loadPreview(null,audioB)");
+  const player=evaluate("previewElement");assert.equal(player.tagName,"AUDIO");
+  resolveA({url:"/api/preview/a"});await a;
+  assert.equal(evaluate("previewElement"),player);
+  player.listeners.loadedmetadata();assert.equal(document.getElementById("preview-status").textContent,"Ready to play");
+  player.listeners.playing();assert.equal(document.getElementById("preview-status").textContent,"Playing");
+  await evaluate("loadPreview(null,audioB)");assert.equal(evaluate("previewElement"),player);
+  player.error={code:4};player.listeners.error();
+  assert(document.getElementById("preview-status").textContent.includes("codec"));
+  assert.equal(document.getElementById("preview-retry").hidden,false);
+  console.log("PASS player lifecycle, stale selection and unchanged refresh");
+
+  context.xml=rec("xml","fcpxml");context.offline=rec("off","video","offline");
+  await evaluate("loadPreview(null,xml)");
+  assert.equal(document.getElementById("preview-panel").hidden,true);
+  assert.equal(evaluate("previewElement"),null);
+  player.listeners.playing();assert.notEqual(evaluate("previewElement"),player);
+  await evaluate("loadPreview(null,offline)");
+  assert(document.getElementById("preview-status").textContent.includes("unavailable"));
+  assert.equal(evaluate("previewElement"),null);
+  console.log("PASS XML and offline placeholders, stale player events ignored");
+
+  context.historic={items:[{id:"old",started_at:"2020-01-01T10:00:00Z",finished_at:"2020-01-01T10:00:30Z",status:"completed",volume_label:"Drive",source_path:"/test",added:null,updated:null,mode:null,seen:2,reused:1,errors:0}],total:1};
+  document.getElementById("scan-history").open=true;
+  evaluate("catalog=async()=>historic");
+  await evaluate("loadHistory()");
+  const item=document.getElementById("history-items").children[0];
+  assert(item.children[0].children[0].children[2].textContent.includes("unknown"));
+  assert.equal(document.getElementById("history-count").textContent,"1");
+  console.log("PASS history displays unknown historical counts without guessing");
+
+  context.storeRecord={kind:"video",availability:"online",location:"external",volume_label:"Drive"};
+  assert(evaluate("storageIcon(storeRecord)").title.includes("external"));
+  context.storeRecord.location="unknown";
+  assert(evaluate("storageIcon(storeRecord)").title.includes("unknown"));
+  context.storeRecord.availability="offline";
+  assert(evaluate("storageIcon(storeRecord)").title.includes("offline"));
+  console.log("PASS storage icons distinguish unavailable and unknown identities");
 })().catch(err=>{console.error(err);process.exitCode=1;});
