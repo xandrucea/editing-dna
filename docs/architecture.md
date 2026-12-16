@@ -1,19 +1,32 @@
-# Architecture — v0.0.1
+# Architecture — v0.0.2
 
-Local browser application with a Python standard-library backend rather than a framework, reducing installation requirements on Intel macOS. FFprobe inspects containers and tracks. No generative AI.
+Local browser application with a Python standard-library backend and SQLite, reducing install requirements on Intel macOS. FFprobe inspects containers/tracks. No generative AI.
 
 ```
 Browser (HTML/CSS/JS)
-  └── JSON API (127.0.0.1)
+  └── JSON API (127.0.0.1, token/origin checks)
         ├── Environment: local version and dependency checks
-        ├── Native Picker: macOS choose file (user action only)
+        ├── Native Picker: macOS choose file/folder (user action only)
+        ├── Catalog: bounded/paginated queries, SQLite, scan worker
+        │     ├── Volume identity (diskutil UUID / weaker fallback)
+        │     ├── Read-only directory walk and incremental file records
+        │     └── Device time profiles
         └── Media: path validation → FFprobe → structured metadata
 ```
 
-The browser sends a local path or requests a native picker, not video/audio files. HTTP server and media logic are separate. FFprobe runs without a shell and with a timeout. Allowed containers and the file protocol are restricted. Static access is limited to fixed UI routes. Loopback-only, host/origin/token checks for POST, restrictive Content Security Policy and one active inspection. Not intended to protect against malicious local programs; never expose this server to the network. Originals are never written.
+Browser sends local paths or requests native pickers, not source content. Server and media logic are separate. FFprobe runs without shell and with a timeout. Allowed containers and protocols are restricted. Static access is limited to fixed UI routes; loopback-only host/origin/token checks for catalog and inspector POSTs, restrictive CSP. No protection from untrusted local processes; never expose this server to the network. Originals are never written.
 
-Raw time and timebase values are retained; the UI formats display only. BWF clock fields without timezone remain raw, filesystem timestamps are labeled. No frame/sample timeline model yet.
+## Database
 
-Future independent modules: SQLite index, identity, matching, sessions, operations, Cut Replay, FCPXML. No placeholder endpoints, databases, native extension or rendering in this version. FastAPI or SwiftUI may be adopted with demonstrated benefit.
+SQLite user_version 1 initializes transactionally; a higher/unknown schema version is rejected rather than overwritten. New connections enable foreign keys and use WAL. Database defaults outside repository or can be explicitly placed in a dedicated local work directory. Private paths are stored only locally.
 
-Initial environment: Linux x86_64, Python 3.12.16, FFmpeg/FFprobe 7.1.6. Intel Mac support is a goal. MacBook partial acceptance completed; Safari, native picker, Intel iMac and Final Cut integration require validation.
+- Volume identity and source-relative paths determine file-instance identity; UUID preferred, fallback records mount path/device/inode/birth time and is not guaranteed stable/unique across reconnects. A file at the same indexed path keeps its ID; changed size/mtime re-probes the content, not a verified content identity. Conversions/backups are separate variants, not assumed duplicates.
+- Scan sources, runs and memberships track seen entries. Each record is committed individually; one scan worker, one FFprobe per scanned media. Explicit standalone inspection is separately bounded. No full content decoding/hashing for the index.
+- Walk only chosen roots; skip symlinks, crossing device mount boundaries, known caches, application data/fixtures and FCP package contents. Unchanged successful metadata is reused. Errors are visible/filterable; interrupted/partial scans never mark unseen prior entries missing. Restart marks interrupted scans and re-run uses completed records.
+- Volume availability is refreshed explicitly/on startup; missing status discovered by complete source rescan, not continuous filesystem monitoring. Different mount path for same UUID can be reindexed using existing IDs/metadata.
+- Raw time values and provenance retained. Device profiles are manual, optional date range and signed seconds correction, no inferred timezone/DST or correction of filesystem times. A split BWF date/time can yield an explicitly derived value with unknown timezone.
+- Session memberships independent of file identity: many-to-many source ranges and offsets (rational pairs), roles, status, provenance, locks and history. Separate recording and variant tables. Projects, versions, clips and operations are schema foundations only; operation rows append-only by triggers. No edit/replay behavior yet.
+
+## Validation and later work
+
+Linux tests cover schema, media, HTTP and simulated drive identity/reconnect. Owner confirmed v0.0.1 Mac acceptance; v0.0.2 requires real Mac/NTFS and browser acceptance. Refer to TODO for next work; no FCPXML parsing, audio matching, project assembly or replay implementations in this version. App does not use a Final Cut SDK.

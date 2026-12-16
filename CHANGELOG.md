@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased — public repository preparation (v0.0.1 baseline)
+## v0.0.2 — 2026-12-16
+
+### Implemented
+- SQLite schema v1 and persistent IDs for volumes, files and scan sources; explicit file addition, recursive scans, metadata reuse by size and modification time, persistent scan results, offline/missing status and manual refresh.
+- Single scan worker with progress, pause/resume/cancel at file boundaries; incremental rescan after interruption. XML/FCP packages cataloged without timeline parsing, internal package traversal or media copying.
+- Default light UI, optional dark mode, archive list/grid, filters, drive view, right inspector, dedicated test tools. Device profiles support explicit date ranges and signed clock corrections including unknown offsets; raw timestamps unchanged.
+- Session membership, media variants, change history, project versions, stable clip IDs and append-only operation log as schema foundations only.
+- v0.0.1 remaining Mac acceptance confirmed by owner; specific environment details not supplied.
+
+### Verified
+- Linux: 22/22 automated tests passed (including new catalog, volume simulation, metadata, schema and local API tests).
+- Python compilation, JavaScript and shell syntax checked. Chromium browser smoke test attempted; system wrapper exists but executable absent. No visual browser acceptance.
+- Real NTFS, Mac volume UUIDs, native picker and display require local test. No Final Cut import/export.
+- No v0.0.3 or later feature implementation; no automation.
+
+## Public repository preparation (v0.0.1 baseline)
 
 - Central English TODO based on plan v1.3, retaining all development milestones and partial Mac acceptance.
 - English interface, user-facing messages, README, architecture and contributor guidance.

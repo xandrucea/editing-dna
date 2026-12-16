@@ -88,7 +88,8 @@ class MediaTests(unittest.TestCase):
 class HTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = LocalServer(0)
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.server = LocalServer(0, database=Path(cls.temp.name)/"db/catalog.sqlite3")
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
 
@@ -97,6 +98,7 @@ class HTTPTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=3)
+        cls.temp.cleanup()
 
     def request(self, method, route, body=None, headers=None):
         c = http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=10)
@@ -121,7 +123,7 @@ class HTTPTests(unittest.TestCase):
         status,body,_=self.request("GET","/api/status")
         self.assertEqual(status,200)
         data=json.loads(body)
-        self.assertEqual(data["version"],"0.0.1")
+        self.assertEqual(data["version"],"0.0.2")
         self.assertTrue(data["samples"])
         self.assertEqual(data["token"], self.server.token)
 
@@ -145,6 +147,30 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status,403)
         status,_,_=self.request("GET","/../TODO.md")
         self.assertEqual(status,404)
+
+    def test_catalog_http_persistence_and_security(self):
+        folder=Path(self.temp.name)/"http-media"
+        folder.mkdir(exist_ok=True)
+        media=folder/"HTTP sample.MOV"
+        shutil.copyfile(FIXTURES/"camera/IMG_0001.MOV",media)
+        before=digest(media)
+        status,body,_=self.post("/api/catalog/add",{"path":str(media)})
+        self.assertEqual(status,200)
+        entry=json.loads(body)["result"]
+        self.assertEqual(entry["name"],media.name)
+        status,body,_=self.post("/api/catalog/list",{"q":"HTTP sample"})
+        self.assertEqual(json.loads(body)["result"]["total"],1)
+        for route in ["list","entry","volumes","scan","profile-create","cancel"]:
+            status,_,_=self.post("/api/catalog/"+route,{"id":entry["id"],"path":str(folder)}, **{"X-Editing-DNA-Token":""})
+            self.assertEqual(status,403)
+        status,body,_=self.post("/api/catalog/scan",{"path":str(folder)})
+        self.assertEqual(status,200)
+        self.server.catalog.worker.join(10)
+        status,body,_=self.post("/api/catalog/scan-status",{})
+        self.assertEqual(json.loads(body)["result"]["reused"],1)
+        self.assertEqual(digest(media),before)
+        status,_,_=self.post("/api/catalog/add",{"path":str(FIXTURES/"camera/IMG_0001.MOV")})
+        self.assertEqual(status,422)
 
     def test_single_operation(self):
         self.server.work_lock.acquire()

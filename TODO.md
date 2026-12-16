@@ -1,6 +1,6 @@
 # Editing DNA — central project roadmap
 
-**Plan v1.3 · 2026-12-16 · Public English edition · v0.0.1 implemented and Linux-tested; partial Mac acceptance completed.**
+**Plan v1.3 · 2026-12-16 · Public English edition · v0.0.2 implemented and Linux-tested; local v0.0.2 acceptance pending.**
 
 This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement. Maintain only this TODO as the authoritative development plan.
 
@@ -41,22 +41,24 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 - [x] Prepare small test set: 3–5 videos with camera audio, 1–2 DJI WAVs (one long recording covering multiple clips), screen recording, converted video and old FCPXML. Include filename collisions, missing audio and time offset. Real footage stays local; synthetic fixtures allowed.
 - [x] Document failures and expected results in test manifest; select files, read and display media information.
 - **Acceptance:** local startup, selectable fixtures, correct data, installation and tests documented; leave local Mac acceptance open unless actually verified.
-- [ ] **Remaining Mac acceptance:** follow README on Intel Mac; confirm native picker, browser UI, real MOV/MP4/DJI WAV and external drive. Record actual macOS, FFprobe, Final Cut and DJI model. Complete before v0.0.2.
+- [x] **Remaining Mac acceptance:** owner confirmed successful completion on 2026-12-16 before v0.0.2. Exact macOS/Final Cut versions and DJI model were not provided; keep these environment details open. This is owner-reported, not a cloud test.
 - **Evidence 2026-12-16:** code, startup, test manifest, synthetic fixtures created; 12/12 Linux tests passed, JS/shell syntax checked. Chromium browser test blocked by missing binary. Final Cut not tested. No later modules started. See CHANGELOG.md.
 - **Partial MacBook acceptance 2026-12-16:** Python 3.13.1, FFprobe/FFmpeg 8.1.1; browser launches, synthetic MOV and a real MOV read successfully. Personal files are not retained in archive yet (expected). Native picker, DJI WAV, MP4, external drives and Intel iMac not explicitly confirmed.
 
 ### v0.0.2 — Media index, drives and Cut Replay foundations
 
-- [ ] Light theme by default, optional dark mode, subtle mint accents, visible version. Left navigation (Archive, Matches, Drives, later Projects and Tools), central media list/grid, collapsible right inspector. Mark unimplemented areas; timeline later.
-- [ ] Explicitly add selected files to persistent archive; visible after restart, fixtures separate. List/grid and search. No media copies.
-- [ ] Flexible schema: Sessions and Memberships as independent entities with stable IDs, roles, source ranges, individual offsets, status, provenance, manual locks and change history. Many-to-many, not exclusive groups; distinguish variants/backups from synchronized sources. No automatic matching or drag-and-drop yet.
-- [ ] Recursively scan user-selected folders/volumes for video, audio, screen recording candidates, XML/FCPXML/FCPXMLD and Final Cut backups. Catalog .fcpbundle as packages; inspect internal media only with approval; avoid caches and symlink loops.
-- [ ] ffprobe metadata: path, name, size, format, duration, resolution, orientation, frame rate, tracks, times and available timecode.
-- [ ] Volume identity (UUID or documented fallback), path, online/offline and scan time; distinguish same-named drives. Manual scanning; future opt-in detection of attached drives. Keep offline records and update incrementally.
-- [ ] Archive search/filters by type, date, drive and availability; show required offline drive.
-- [ ] Device profiles with corrections per device/time period: suspected DJI six-hour shift, unknown direction. Keep raw/corrected time separately; distinguish daylight saving, UTC and device clock.
-- [ ] Cut Replay foundation: schema for immutable operation log, initial state, project versions and stable clip/operation IDs. No replay UI yet.
-- **Acceptance:** catalog two drives, disconnect/reconnect one without losing data or unnecessary full scan; read-only NTFS. Test migrations and persistent IDs.
+- [x] Light theme by default, optional dark mode, subtle mint accents, visible version. Left navigation (Archive, Matches, Drives, later Projects and Tools), central media list/grid, collapsible right inspector. Mark unimplemented areas; timeline later.
+- [x] Explicitly add selected files to persistent archive; visible after restart, fixtures separate. List/grid and search. No media copies.
+- [x] Flexible schema: Sessions and Memberships as independent entities with stable IDs, roles, source ranges, individual offsets, status, provenance, manual locks and change history. Many-to-many, not exclusive groups; distinguish variants/backups from synchronized sources. No automatic matching or drag-and-drop yet.
+- [x] Recursively scan user-selected folders/volumes for video, audio, screen recording candidates, XML/FCPXML/FCPXMLD and Final Cut backups. Catalog .fcpbundle as packages; inspect internal media only with approval; avoid caches and symlink loops.
+- [x] ffprobe metadata: path, name, size, format, duration, resolution, orientation, frame rate, tracks, times and available timecode.
+- [x] Volume identity (UUID or documented fallback), path, online/offline and scan time; distinguish same-named drives. Manual scanning; future opt-in detection of attached drives. Keep offline records and update incrementally.
+- [x] Archive search/filters by type, date, drive and availability; show required offline drive.
+- [x] Device profiles with corrections per device/time period: suspected DJI six-hour shift, unknown direction. Keep raw/corrected time separately; distinguish daylight saving, UTC and device clock.
+- [x] Cut Replay foundation: schema for immutable operation log, initial state, project versions and stable clip/operation IDs. No replay UI yet.
+- **Acceptance:** 22 automated Linux tests passed, including SQLite schema initialization/version guard, persistent IDs, simulated same-name drive identities, disconnect/reconnect, re-mount with UUID, incremental probe reuse, package boundaries, source integrity, many-to-many relationships and immutable operations. Browser smoke test prepared but Chromium executable unavailable.
+- [ ] **Local v0.0.2 acceptance:** scan two real Mac drives; safely eject/reconnect one, refresh status, and rescan without re-probing unchanged files. Check read-only NTFS, light/dark UI, filters, native picker, and restart persistence. Verify diskutil volume UUID behavior. Fallback identity is weaker than a hardware UUID; use a manual scan at a new mount path.
+- **Implementation notes:** one scan worker; per-file commits; pause/cancel at file boundaries, restart interrupted scans by rescanning with metadata reuse. Date filter uses filesystem modification date (UTC), not presumed recording time. XML/package discovery only. Device corrections are explicitly assigned, not inferred. No matching, drag-and-drop, timeline or replay UI. See CHANGELOG.md.
 
 ### v0.0.3 — FCPXML import and relinking
 
@@ -194,4 +196,4 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 
 ## 7. Prompt for next iteration
 
-> Use the central plan v1.3 and existing v0.0.1 code. Complete outstanding Mac acceptance first; do not treat confirmed MacBook tests as untested. Then implement only v0.0.2: persistent media index, drive scanning, device profiles, light layout and foundations for flexible media relationships and Cut Replay. Do not advance automatic synchronization, FCPXML import or drag-and-drop. Maintain TODO, README, CHANGELOG and Git; do not create new remotes without approval. Read originals only. Deliver updated code, regression tests, local test instructions and unresolved issues. No daily automation.
+> Use the central plan v1.3 and the current GitHub code v0.0.2. Confirm outstanding local acceptance of v0.0.2 before continuing. Then implement only v0.0.3: read-only FCPXML import, version handling, archive candidate search and explicit relinking status. Never overwrite source XML or edit Final Cut libraries directly. Do not advance audio matching, drag-and-drop or FCPXML export. Maintain TODO, README, CHANGELOG and Git; original media read-only. Deliver regression tests, local test instructions and unresolved issues. No daily automation.

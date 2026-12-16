@@ -1,44 +1,71 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Editing DNA · Media inspector</title>
-<link rel="stylesheet" href="/style.css">
-<script src="/app.js" defer></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editing DNA · Media archive</title>
+<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.1</span></div>
-  <div class="local"><span class="dot"></span> Local · Read-only access</div>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2</span></div>
+  <div class="top-actions"><span class="local"><span class="dot"></span> Local · Originals read-only</span><button id="theme" class="quiet" type="button" aria-label="Toggle dark mode">Dark mode</button><button id="toggle-inspector" class="quiet" type="button" aria-expanded="true">Hide inspector</button></div>
 </header>
-<div class="layout">
+<div id="layout" class="layout">
   <aside class="sidebar">
-    <div class="section-label">Tools</div>
-    <div class="nav active"><span aria-hidden="true">▤</span> Media inspector</div>
-    <div class="section-label spaced">Sample media</div>
-    <div id="samples" class="samples"><p class="muted small">Loading …</p></div>
+    <div class="section-label">Library</div>
+    <nav aria-label="Workspace">
+      <button class="nav active" data-view="archive" type="button"><span aria-hidden="true">▤</span> Archive</button>
+      <button class="nav" data-view="drives" type="button"><span aria-hidden="true">▱</span> Drives</button>
+      <button class="nav" data-view="matches" type="button"><span aria-hidden="true">⇄</span> Matches <small>Later</small></button>
+      <button class="nav" data-view="projects" type="button"><span aria-hidden="true">▦</span> Projects <small>Later</small></button>
+    </nav>
+    <div class="section-label spaced">Tools</div>
+    <nav aria-label="Tools"><button class="nav" data-view="tools" type="button"><span aria-hidden="true">◉</span> Media inspector</button><button class="nav" data-view="profiles" type="button"><span aria-hidden="true">◷</span> Device profiles</button></nav>
     <div class="sidebar-bottom"><span class="section-label">Environment</span><div id="dependency"><span class="muted small">Checking …</span></div></div>
   </aside>
   <main>
-    <div class="heading"><div><p class="eyebrow">VERSION 0.0.1</p><h1>Media inspector</h1><p class="muted">Inspect the technical metadata of a local video or audio file.</p></div></div>
-    <section class="panel source" aria-labelledby="source-header">
-      <div class="panel-head"><h2 id="source-header">Source file</h2><button id="native" class="primary" type="button" disabled>Choose file</button></div>
-      <form id="file-form"><label for="path">Absolute file path</label><div class="path-row"><input id="path" autocomplete="off" spellcheck="false" placeholder="/Volumes/Media/Footage/IMG_0001.MOV" required><button id="inspect" type="submit" class="secondary" disabled>Inspect</button></div></form>
-      <p class="small muted">Tip: select a file in Finder, press ⌥⌘C, and paste the path here. Files are not uploaded or changed.</p>
-      <div id="message" role="status" aria-live="polite"></div>
+    <section id="workspace-archive" class="workspace">
+      <div class="heading"><div><h1>Archive</h1><p class="muted">Your local recordings, indexed without moving or copying files.</p></div><div class="actions"><button id="add-native" class="secondary" type="button" disabled>Choose file</button><button id="scan-native" class="primary" type="button" disabled>Scan folder</button></div></div>
+      <form id="archive-form" class="path-form panel"><label for="archive-path">File or folder path</label><div class="path-row"><input id="archive-path" placeholder="/Volumes/Media/Footage" spellcheck="false"><button class="secondary" id="add-path" type="button">Add file</button><button class="primary" type="submit">Scan folder</button></div></form>
+      <section id="scan-panel" class="panel scan" hidden aria-live="polite"><div class="panel-head"><div><h2 id="scan-title">Scanning</h2><p id="scan-path" class="muted small break"></p></div><div class="actions"><button id="pause-scan" class="secondary" type="button">Pause</button><button id="cancel-scan" class="secondary" type="button">Cancel</button></div></div><p id="scan-progress" class="small"></p><p id="scan-detail" class="small muted"></p></section>
+      <section class="panel library-panel">
+        <div class="panel-head"><h2>Media <span id="count" class="count">0</span></h2><div class="segmented" aria-label="Media view"><button id="list-view" type="button" aria-pressed="true" class="selected">List</button><button id="grid-view" type="button" aria-pressed="false">Grid</button></div></div>
+        <div class="filters"><label class="search">Search<input id="search" type="search" placeholder="Search files or folders"></label><label>Type<select id="filter-kind"><option value="">All types</option><option value="video">Video</option><option value="audio">Audio</option><option value="screen_candidate">Screen candidate</option><option value="fcpxml">FCPXML</option><option value="xml">XML</option><option value="fcpxml_package">FCPXML package</option><option value="fcp_library">FCP library</option><option value="fcp_backup">FCP backup</option></select></label><label>Drive<select id="filter-volume"><option value="">All drives</option></select></label><label>Availability<select id="filter-availability"><option value="">Any status</option><option value="online">Online</option><option value="offline">Offline</option><option value="missing">Missing</option></select></label><label>Metadata<select id="filter-probe"><option value="">All results</option><option value="ready">Read</option><option value="cataloged">Cataloged only</option><option value="error">Errors</option></select></label><label>Modified from<input id="from-date" type="date"></label><label>Modified until<input id="until-date" type="date"></label></div>
+        <div id="archive-items" class="media-list"></div><div id="archive-empty" class="empty"><div class="empty-icon">▤</div><h2>No media yet</h2><p class="muted">Add a file or scan a folder to build your archive.</p></div>
+        <div id="pagination" class="pagination" hidden><button id="prev" class="secondary" type="button">Previous</button><span id="page-info" class="small muted"></span><button id="next" class="secondary" type="button">Next</button></div>
+      </section>
     </section>
-    <section id="empty" class="panel empty"><div class="empty-icon" aria-hidden="true">▱</div><h2>No file selected</h2><p class="muted">Choose a recording or a sample from the sidebar.</p></section>
-    <section id="result" hidden aria-label="Media information">
-      <div class="file-title"><div><div class="eyebrow" id="kind"></div><h2 id="filename"></h2><p class="muted small break" id="filepath"></p></div><span class="tag">Inspected</span></div>
-      <div class="metrics" id="metrics"></div>
-      <section class="panel"><div class="panel-head"><h2>Tracks</h2><span class="muted small" id="track-count"></span></div><div id="tracks"></div></section>
-      <section class="panel"><div class="panel-head"><h2>Timestamps</h2></div><p class="muted small">Raw values with provenance. No automatic time correction.</p><div id="times"></div></section>
-      <details class="panel"><summary>Container and track metadata (JSON)</summary><pre id="raw"></pre></details>
+    <section id="workspace-drives" class="workspace" hidden>
+      <div class="heading"><div><h1>Drives</h1><p class="muted">Keep your catalog even when a drive is disconnected.</p></div><button id="refresh-drives" class="primary" type="button">Refresh availability</button></div>
+      <div id="drives-list" class="drive-list"></div>
     </section>
-    <details class="panel environment"><summary>System and dependencies</summary><div id="environment"></div></details>
-    <footer>Editing DNA · Local prototype · No archive scan or editing operations</footer>
+    <section id="workspace-tools" class="workspace" hidden>
+      <div class="heading"><div><h1>Media inspector</h1><p class="muted">Inspect a source file without adding it to the archive.</p></div></div>
+      <section class="panel source"><div class="panel-head"><h2>Source file</h2><button id="native" class="primary" type="button" disabled>Choose file</button></div><form id="file-form"><label for="path">Absolute file path</label><div class="path-row"><input id="path" autocomplete="off" spellcheck="false" placeholder="/Volumes/Media/Footage/IMG_0001.MOV" required><button id="inspect" type="submit" class="secondary" disabled>Inspect</button></div></form><p class="small muted">Tip: select a file in Finder and press ⌥⌘C to copy its path.</p></section>
+      <section class="panel"><div class="panel-head"><h2>Synthetic test media</h2><span class="muted small">Separate from your archive</span></div><div id="samples" class="samples"><p class="muted small">Loading …</p></div></section>
+      <details class="panel environment"><summary>System and dependencies</summary><div id="environment"></div></details>
+    </section>
+    <section id="workspace-profiles" class="workspace" hidden>
+      <div class="heading"><div><h1>Device profiles</h1><p class="muted">Record known clock corrections without modifying source timestamps.</p></div></div>
+      <form id="profile-form" class="panel"><h2>New profile</h2><div class="profile-fields"><label>Device / profile name<input id="profile-name" required placeholder="DJI microphone"></label><label>Correction in hours<input id="profile-offset" type="number" step="any" min="-24" max="24" placeholder="Unknown"></label><label>Clock basis<select id="profile-basis"><option value="unknown">Unknown</option><option value="device">Device clock</option><option value="utc">UTC</option><option value="local">Local clock</option></select></label><label>Valid from (optional)<input id="profile-start" type="date"></label><label>Valid until (optional)<input id="profile-end" type="date"></label></div><p class="muted small">Example: use −6 only if the device is confirmed six hours ahead. Leave blank for unknown direction. Assign a profile to a file in the inspector.</p><button class="primary" type="submit">Save profile</button></form>
+      <div id="profiles-list" class="drive-list"></div>
+    </section>
+    <section id="workspace-matches" class="workspace" hidden><div class="heading"><div><h1>Matches</h1><p class="muted">Media relationship foundations are being prepared.</p></div></div><div class="panel empty"><h2>Coming in v0.0.4</h2><p class="muted">Automatic audio matching and synchronization are not implemented yet.</p></div></section>
+    <section id="workspace-projects" class="workspace" hidden><div class="heading"><div><h1>Projects</h1><p class="muted">The project workflow will be added in later versions.</p></div></div><div class="panel empty"><h2>Coming in v0.0.6</h2><p class="muted">Project assembly and the timeline are not implemented yet.</p></div></section>
+    <div id="message" role="status" aria-live="polite"></div>
   </main>
+  <aside id="inspector-panel" class="inspector">
+    <div class="inspector-head"><h2>Inspector</h2><span id="selection-status" class="muted small">No selection</span></div>
+    <section id="empty" class="empty"><div class="empty-icon">▱</div><h2>No file selected</h2><p class="muted">Select an archive item or inspect a source with Tools.</p></section>
+    <section id="result" hidden aria-label="Media information">
+      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p class="muted small break" id="filepath"></p><p id="record-status" class="small"></p><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
+      <div class="metrics" id="metrics"></div>
+      <section id="assign-panel" class="inspector-section" hidden><h3>Device profile</h3><select id="assign-profile" aria-label="Device profile"><option value="">No profile</option></select><button id="assign-save" class="secondary" type="button">Apply profile</button></section>
+      <section class="inspector-section" id="tracks-panel"><div class="panel-head"><h3>Tracks</h3><span class="muted small" id="track-count"></span></div><div id="tracks"></div></section>
+      <section class="inspector-section" id="times-panel"><h3>Timestamps</h3><p class="muted small">Original time and optional manual correction.</p><div id="times"></div></section>
+      <details class="inspector-section" id="raw-panel"><summary>Raw metadata (JSON)</summary><pre id="raw"></pre></details>
+    </section>
+  </aside>
 </div>
 </body>
 </html>

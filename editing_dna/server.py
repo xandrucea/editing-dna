@@ -4,6 +4,7 @@ import hmac
 import json
 import platform
 import secrets
+import sqlite3
 import subprocess
 import threading
 import webbrowser
@@ -14,6 +15,7 @@ from urllib.parse import urlsplit
 from . import __version__
 from .environment import inspect_environment
 from .media import MediaError, inspect_media
+from .catalog import Catalog, CatalogError, default_database
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
@@ -39,11 +41,12 @@ def sample_entries():
         return []
 
 
-def mac_pick():
+def mac_pick(folder=False):
     if platform.system() != "Darwin":
         raise MediaError("The native picker is available only on macOS. Enter a path instead.")
     try:
-        r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Choose a media file for Editing DNA")'],
+        prompt = 'POSIX path of (choose folder with prompt "Choose a folder for Editing DNA")' if folder else 'POSIX path of (choose file with prompt "Choose a media file for Editing DNA")'
+        r = subprocess.run(["osascript", "-e", prompt],
                            capture_output=True, text=True, timeout=180, check=False)
     except (OSError, subprocess.TimeoutExpired) as err:
         raise MediaError("The file picker could not open or timed out.") from err
@@ -57,13 +60,24 @@ def mac_pick():
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port=8765):
+    def __init__(self, port=8765, database=None, catalog=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.token = secrets.token_urlsafe(32)
         self.host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.host}"
         self.status = inspect_environment()
         self.work_lock = threading.Lock()
+        try:
+            self.catalog = catalog or Catalog(database or default_database(), fixtures=FIXTURES)
+            self.catalog.refresh_volumes()
+        except BaseException:
+            super().server_close()
+            raise
+
+    def server_close(self):
+        if hasattr(self, "catalog"):
+            self.catalog.close()
+        super().server_close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -119,17 +133,21 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeError):
             return self.json_response(400, {"error": "Invalid request."})
         route = urlsplit(self.path).path
-        if route not in {"/api/inspect", "/api/pick"}:
+        if route.startswith("/api/catalog/"):
+            return self.catalog_post(route.removeprefix("/api/catalog/"), data)
+        if route not in {"/api/inspect", "/api/pick", "/api/pick-folder", "/api/pick-path"}:
             return self.json_response(404, {"error": "Not found."})
         if not self.server.work_lock.acquire(blocking=False):
             return self.json_response(409, {"error": "A file inspection is already running."})
         try:
-            if route == "/api/pick":
-                path = mac_pick()
+            if route in {"/api/pick", "/api/pick-folder", "/api/pick-path"}:
+                path = mac_pick(route == "/api/pick-folder")
                 if path is None:
                     return self.json_response(200, {"cancelled": True})
             else:
                 path = data.get("path")
+            if route in {"/api/pick-folder", "/api/pick-path"}:
+                return self.json_response(200, {"path": path})
             return self.json_response(200, {"media": inspect_media(path)})
         except MediaError as err:
             return self.json_response(422, {"error": str(err)})
@@ -137,14 +155,54 @@ class Handler(BaseHTTPRequestHandler):
             self.server.work_lock.release()
 
 
+    def catalog_post(self, action, data):
+        c = self.server.catalog
+        try:
+            if action == "list":
+                result = c.listing(data)
+            elif action == "entry":
+                result = c.get_file(data.get("id"))
+            elif action == "add":
+                if not self.server.work_lock.acquire(False):
+                    return self.json_response(409, {"error":"A file inspection is running."})
+                try:
+                    result = c.add(data.get("path"))
+                finally:
+                    self.server.work_lock.release()
+            elif action == "volumes":
+                result = c.volumes()
+            elif action == "refresh":
+                result = c.refresh_volumes()
+            elif action == "scan":
+                result = c.scan_start(data.get("path"))
+            elif action == "scan-status":
+                result = c.scan_status()
+            elif action in {"pause","resume","cancel"}:
+                result = c.scan_control(action)
+            elif action == "profiles":
+                result = c.profiles()
+            elif action == "profile-create":
+                result = c.create_profile(data)
+            elif action == "profile-assign":
+                result = c.assign_profile(data.get("id"),data.get("profile_id"))
+            else:
+                return self.json_response(404, {"error":"Not found."})
+            return self.json_response(200, {"result":result})
+        except (CatalogError, MediaError) as err:
+            return self.json_response(422, {"error":str(err)})
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            return self.json_response(422, {"error":"Catalog request failed. Check path, database and permissions."})
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Editing DNA – local media inspector")
+    parser = argparse.ArgumentParser(description="Editing DNA – local media catalog")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--database", type=Path, help="Local SQLite catalog file (use a dedicated folder)")
     args = parser.parse_args()
     try:
-        server = LocalServer(args.port)
-    except (OSError, OverflowError) as err:
+        server = LocalServer(args.port, database=args.database)
+    except (OSError, OverflowError, sqlite3.Error, CatalogError) as err:
         parser.exit(1, f"Startup failed: {err}. Try another port with --port 8766.\n")
     print(f"Editing DNA {__version__}: {server.origin}\nStop: Ctrl+C", flush=True)
     if not server.status["ffprobe"]:
