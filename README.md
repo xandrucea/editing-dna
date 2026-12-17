@@ -4,7 +4,13 @@
 
 Editing DNA is a macOS-oriented project for filmmakers who work with scattered archives, camera footage, external microphones and screen recordings. It aims to turn raw media into editable projects for Final Cut Pro without changing the source files.
 
-**Current version: v0.0.2.3 · Archive refinement and media playback.** Media management is working; matching and automatic editing are not yet implemented.
+**v0.0.3 · FCPXML Import & Relinking**
+
+![Editing DNA archive with color-coded media, imported projects and a clip inspector](docs/archive-preview.svg)
+
+*Illustrated archive view with synthetic data and scan controls hidden.*
+
+[Import an old edit](#import-an-old-edit) · [Install or update](#installation--update) · [Roadmap](TODO.md)
 
 ## What works today
 
@@ -12,11 +18,12 @@ Editing DNA is a macOS-oriented project for filmmakers who work with scattered a
 - Explicitly add files or recursively scan chosen folders and drives. Metadata is persisted in SQLite without copying media.
 - Reuse previously inspected files when size and modification time are unchanged.
 - Track known drives, offline entries and scan sources. Filter by type, drive, availability, modified date, metadata state and search.
-- Catalog FCPXML/XML, FCPXMLD and Final Cut library/backup packages without opening their internal media or importing timelines.
+- Catalog XML, FCPXMLD, Final Cut libraries and backups without traversing packages during scans.
+- Import an XML export explicitly in Projects. Review timeline items, roles and source ranges. Find moved or converted media and save reversible local links.
 - Light theme (default), optional dark mode, dense list/grid views, sticky compact inspector with collapsible details, separate synthetic test media. Storage/type icons distinguish known internal/external drives, unavailable and unknown locations.
 - Expandable chronological scan history with persistent per-run mode, counts and source location for new runs.
 - Manual device time profiles with date ranges and an unknown offset option; show corrected times separately from originals.
-- Database foundations for flexible session memberships, variants and Cut Replay operation history; no matching, editing or replay UI yet.
+- Database foundations for flexible session memberships, variants and Cut Replay operation history; audio synchronization, editing and replay are planned.
 
 ## Roadmap
 
@@ -27,7 +34,8 @@ Editing DNA is a macOS-oriented project for filmmakers who work with scattered a
 | 0.0.2.1 | Safe archive migration, drive reconnection, scan modes, queue, diagnostics |
 | 0.0.2.2 | Visible scan modes, action feedback, grouped scan history |
 | 0.0.2.3 | Read-only media playback, compact archive/inspector, persistent scan history |
-| 0.0.3–0.0.5 | FCPXML import/relinking, DJI audio matching, screen recordings and sessions |
+| 0.0.3 | Read-only FCPXML import, candidate review, local links and duplicate checks |
+| 0.0.4–0.0.5 | DJI audio matching, screen recordings and sessions |
 | 0.0.6–0.1.0 | Project assembly, operation history, FCPXML export and proxy workflow |
 | 0.2 | Motion/stillness analysis, Cut Replay and feedback archive |
 | 0.3–0.4 | Media identity, optional proxies, learning from prior edits |
@@ -59,11 +67,37 @@ For future updates, stop the server, run `git pull --ff-only` from the cloned fo
 
 1. **Archive → Choose file** (macOS), or paste an absolute path and click **Add file**. A file only enters the archive after explicit addition. During a scan, it is queued locally and processed after the scan; recent queue results are visible.
 2. **Choose folder** opens the macOS picker, or use the path field to scan a chosen folder or drive. Scan a small folder first. Cancel or pause at a file boundary; completed entries remain stored. A new scan after interruption reuses unchanged metadata. A scan still walks directory entries. Choose one of the visible scan mode cards: Smart scan skips common system/application folders; Selected folder permits a broader walk within the chosen folder; Deep scan includes private/hidden directories only after confirmation. All modes still skip known caches, symlinks, package contents, app data and other mounted devices. Open **Exclusions & confirmations**. Enter excluded subfolders one per line, relative to the selected root. Whole-volume scans require explicit confirmation.
-3. Search, switch between List/Grid, choose a drive or type, filter metadata errors, or filter by file modification dates (UTC, not recording time). A screen-recording candidate is based on name, not confirmed content.
-4. Select an entry to see its metadata in the right inspector. Cataloged XML and packages have no imported timeline or track metadata. Select an error row to see a specific FFprobe diagnostic, then **Retry metadata** (queued if a scan is running).
+3. Use **Hide scan controls** for a larger list. Search, switch between List/Grid or open **Filters** to choose a drive, type, metadata state or modification date range (UTC). Blue video, purple audio, ochre XML and teal library symbols retain distinct shapes. A screen-recording candidate is based on name, not confirmed content.
+4. Select an entry to see its metadata in the right inspector. Select **Import XML** on an available export to open it in Projects. Select an error row to see a specific FFprobe diagnostic, then **Retry metadata** (queued if a scan is running).
 5. Under **Drives**, availability refreshes automatically (usually within 15–20 seconds when idle), or click **Refresh availability**. Known filesystem/partition UUIDs reconnect even at a new mount path without reindexing. A weaker fallback (mount path/device/inode/birth time) cannot prove identity across every reconnect. If the signature changes, select the mounted root in **Reconnect drive** and confirm it is the same physical drive; up to 12 existing sample paths and their size/mtime must match. Never use a backup/copy for this operation. If the drive already has a separate catalog, the application refuses to merge it. Ambiguous identities remain offline. Missing status is based on complete source scans, not live per-file monitoring.
 6. **Device profiles**: add a profile, optional validity dates, a correction in hours (positive adds time; negative subtracts), and the known clock basis. Leave offset blank if unknown. Assign the profile to an archive file using the inspector. Original and corrected timestamps are separate. BWF date/time may be combined as an explicitly derived timestamp, without guessing timezone. DST/timezone conversions are not inferred.
 7. **Tools → Media inspector** still reads individual source files without adding them. Use synthetic samples for demonstrations; they are excluded from the personal archive.
+
+## Import an old edit
+
+1. Index the folders containing your recordings in **Archive**. Existing catalogs work as they are. If you have only a library or backup, open a copy in Final Cut Pro and export XML first.
+2. Go to **Projects → Choose export** or paste an absolute path. Click **Import XML**. The importer accepts a standalone `.fcpxml`, an `.xml` with an `fcpxml` root or a `.fcpxmld` bundle containing `Info.fcpxml`. The Inspector offers the same action for indexed exports.
+3. Expand a timeline for clip references, roles and rational timing. Source and parent times use their own coordinate systems. A dash means timing is implicit or unavailable. Speed maps and multicam decisions are not reconstructed.
+4. Expand an entry under **Source media**. Compare evidence, differences, paths and drive availability. Click **Inspect** to review the recording. For a renamed file, search the archive by filename, folder or drive. Scan newly attached media folders first, then click **Find media again** to refresh suggestions from the index.
+5. Click **Confirm link** for the right file. **Remove local link** undoes a choice. Up to five recent imports appear in the sidebar. The Projects selector lists all imports. Importing the same export at the same path again preserves the links. A changed export creates a separate snapshot.
+
+| Status | Meaning |
+| --- | --- |
+| Confirmed | You chose the online file and its indexed size and modification time still match. |
+| Likely | One available candidate has supporting technical evidence and no known conflicts. Review it before linking. |
+| Ambiguous | Evidence is weak, contradictory or shared by multiple candidates, or the chosen file has changed in the index. |
+| Offline | The chosen file or available leads point to a disconnected drive. |
+| Missing | No indexed match was found, or the chosen entry is missing. |
+
+Candidates are shortlisted by filename stem, including MOV/MP4 variants. Original path, filename, duration, frame rate, resolution and audio properties help rank them. Only the first 12 suggestions are shown. A name alone never establishes identity. **Compare bytes** on two entries checks size, then streams SHA-256 if sizes agree. This can take time on large files. Identical bytes establish that two copies match each other. The XML alone cannot prove visual identity.
+
+**Links stay in the local catalog.** No XML rewrite, relink inside Final Cut, automatic conversion or project export occurs. The importer targets recognized fields in FCPXML 1.6–1.14. Other 1.x versions show a warning. Legacy `xmeml`, generic XML, entity declarations, external DTDs and exports above 32 MiB are rejected. This is a partial reader, not full DTD validation.
+
+### Quick check on macOS
+
+- Try a small export from a known edit. Compare one clip's role, duration and source time against Final Cut. Check both file and bundle pickers where available.
+- Inspect a moved clip, a same-name collision and a converted clip. Confirm one link, restart the app and reopen the same project. Verify that only your choice persists. Remove it and check the original XML and media are unchanged.
+- With no work in progress, eject a test drive safely. Check **Find media again** before and after reconnecting it. Verify the archive, scan history, compact list and inspector on your display.
 
 ## Data and privacy
 
@@ -76,7 +110,7 @@ On Linux the database defaults to `$XDG_DATA_HOME/editing-dna/catalog.sqlite3` (
 
 **Updating from v0.0.2:** stop the old server first. On first startup, schema v1 is backed up using SQLite's backup API to `catalog.sqlite3.before-v2` (numbered suffix if the filename exists), then migrated to v2. Keep the backup private and do not delete the existing database. Proven live APFS aliases are normalized/merged without decoding media; old IDs and relationship references are preserved, and historical sources may remain as alias history. Unverified or conflicting records stay separate. Review repair results in Drives. Do not downgrade against the migrated database.
 
-The catalog stores references, size, timestamps and FFprobe metadata. Original files are read-only; the OS may update access times. Directory walks skip symlinks, known cache/media directories and the contents of FCP packages; hidden and private application folders depend on the selected scan mode. Scan only explicitly selected paths, not all connected media. No file uploads, automatic transcoding, analysis, remote service or AI API. Playback reads the explicitly selected source over loopback HTTP using short-lived opaque capability URLs, MIME types and single byte ranges; files are not copied to the browser's persistent storage by the application. The server binds to loopback only; do not expose it publicly.
+The local catalog stores references, size, timestamps, FFprobe metadata, selected XML fields, export digests, source URLs and link decisions. Keep the database private. Original files are read-only; the OS may update access times. Directory walks skip symlinks, known cache/media directories and the contents of FCP packages; hidden and private application folders depend on the selected scan mode. Scan only explicitly selected paths, not all connected media. No file uploads, automatic transcoding, analysis, remote service or AI API. Playback reads the explicitly selected source over loopback HTTP using short-lived opaque capability URLs, MIME types and single byte ranges; files are not copied to the browser's persistent storage by the application. The server binds to loopback only; do not expose it publicly.
 
 ## Media playback and scan history (v0.0.2.3)
 
@@ -126,6 +160,8 @@ v0.0.1 Mac acceptance was confirmed by the owner. v0.0.2 user testing identified
 python3 scripts/generate_fixtures.py  # only when fixtures/ is absent
 python3 -m unittest discover -s tests -v
 node --check editing_dna/static/app.js
+node --check editing_dna/static/projects.js
+node tests/test_ui.js
 bash -n start.command
 ```
 
@@ -133,6 +169,8 @@ Tests cover media integrity, persistent SQLite records, incremental scanning, si
 
 ## Project structure
 
+- `editing_dna/fcpxml.py` — bounded XML reader and timeline extraction
+- `editing_dna/relink.py` — local imports, candidate review and confirmed links
 - `editing_dna/media.py` — read-only media inspection
 - `editing_dna/catalog.py` — persistent index, scan jobs and schema
 - `editing_dna/volumes.py` — mount identity and APFS alias normalization

@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Editing DNA · Media archive</title>
-<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/projects.js" defer></script>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.2.3</span></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Editing DNA</strong><span class="version" id="version">0.0.3</span></div>
   <div class="top-actions"><span class="local"><span class="dot"></span> Local · Originals read-only</span><button id="theme" class="quiet" type="button" aria-label="Toggle dark mode">Dark mode</button><button id="toggle-inspector" class="quiet" type="button" aria-expanded="true">Hide inspector</button></div>
 </header>
 <div id="layout" class="layout">
@@ -15,10 +15,11 @@
     <div class="section-label">Library</div>
     <nav aria-label="Workspace">
       <button class="nav active" data-view="archive" type="button"><span aria-hidden="true">▤</span> Archive</button>
+      <button class="nav" data-view="projects" type="button"><span aria-hidden="true">▦</span> Projects</button>
       <button class="nav" data-view="drives" type="button"><span aria-hidden="true">▱</span> Drives</button>
       <button class="nav" data-view="matches" type="button"><span aria-hidden="true">⇄</span> Matches <small>Later</small></button>
-      <button class="nav" data-view="projects" type="button"><span aria-hidden="true">▦</span> Projects <small>Later</small></button>
     </nav>
+    <div id="import-nav" hidden><div class="section-label">Imported XML</div><div id="recent-imports"></div></div>
     <details id="scan-history" class="history-sidebar">
       <summary>Scan history <span id="history-count" class="count"></span></summary>
       <div id="history-items" class="history-items"><p class="small muted">Loading history…</p></div>
@@ -30,7 +31,7 @@
   </aside>
   <main>
     <section id="workspace-archive" class="workspace">
-      <div class="heading"><div><h1>Archive</h1><p class="muted">Your local recordings, indexed without moving or copying files.</p></div><div class="actions"><button id="add-native" class="secondary" type="button" disabled>Choose file</button><button id="scan-native" class="primary" type="button" disabled>Scan folder</button></div></div>
+      <div class="heading"><div><h1>Archive</h1><p class="muted">Your local recordings, indexed without moving or copying files.</p></div><div class="actions"><button id="work-controls" type="button" class="quiet" aria-expanded="true" aria-controls="archive-form">Hide scan controls</button><button id="add-native" class="secondary" type="button" disabled>Choose file</button><button id="scan-native" class="primary" type="button" disabled>Scan folder</button></div></div>
       <form id="archive-form" class="path-form panel"><label for="archive-path">File or folder path</label><div class="path-row"><input id="archive-path" placeholder="/Volumes/Media/Footage" spellcheck="false" required><button class="secondary" id="add-path" type="button">Add file</button><button class="primary" id="scan-path-button" type="submit">Start smart scan</button></div>
         <fieldset class="scan-mode-picker"><legend>Scan mode</legend>
           <label class="mode-card"><input type="radio" name="scan-mode" value="smart" checked><span><strong>Smart scan</strong><small>Recommended · skips common system and application folders.</small></span></label>
@@ -47,7 +48,9 @@
       <section id="scan-panel" class="panel scan" hidden aria-live="polite"><div class="panel-head"><div><h2 id="scan-title">Scanning</h2><p id="scan-path" class="muted small break"></p></div><div class="actions"><button id="pause-scan" class="secondary" type="button">Pause</button><button id="cancel-scan" class="secondary" type="button">Cancel</button></div></div><p id="scan-progress" class="small"></p><p id="scan-detail" class="small muted"></p></section>
       <section class="panel library-panel">
         <div class="panel-head"><h2>Media <span id="count" class="count">0</span></h2><div class="segmented" aria-label="Media view"><button id="list-view" type="button" aria-pressed="true" class="selected">List</button><button id="grid-view" type="button" aria-pressed="false">Grid</button></div></div>
-        <div class="filters"><label class="search">Search<input id="search" type="search" placeholder="Search files or folders"></label><label>Type<select id="filter-kind"><option value="">All types</option><option value="video">Video</option><option value="audio">Audio</option><option value="screen_candidate">Screen candidate</option><option value="fcpxml">FCPXML</option><option value="xml">XML</option><option value="fcpxml_package">FCPXML package</option><option value="fcp_library">FCP library</option><option value="fcp_backup">FCP backup</option></select></label><label>Drive<select id="filter-volume"><option value="">All drives</option></select></label><label>Availability<select id="filter-availability"><option value="">Any status</option><option value="online">Online</option><option value="offline">Offline</option><option value="missing">Missing</option></select></label><label>Metadata<select id="filter-probe"><option value="">All results</option><option value="ready">Read</option><option value="cataloged">Cataloged only</option><option value="error">Errors</option></select></label><label>Modified from<input id="from-date" type="date"></label><label>Modified until<input id="until-date" type="date"></label></div>
+        <div class="search-bar"><input id="search" type="search" aria-label="Search files or folders" placeholder="Search files or folders"><button id="toggle-filters" type="button" aria-controls="archive-filters" aria-expanded="false">Filters</button></div>
+        <div class="filters" id="archive-filters" hidden><label>Type<select id="filter-kind"><option value="">All types</option><option value="video">Video</option><option value="audio">Audio</option><option value="screen_candidate">Screen candidate</option><option value="fcpxml">FCPXML</option><option value="xml">XML</option><option value="fcpxml_package">FCPXML package</option><option value="fcp_library">FCP library</option><option value="fcp_backup">FCP backup</option></select></label><label>Drive<select id="filter-volume"><option value="">All drives</option></select></label><label>Availability<select id="filter-availability"><option value="">Any status</option><option value="online">Online</option><option value="offline">Offline</option><option value="missing">Missing</option></select></label><label>Metadata<select id="filter-probe"><option value="">All results</option><option value="ready">Read</option><option value="cataloged">Cataloged only</option><option value="error">Errors</option></select></label><label>Modified from<input id="from-date" type="date"></label><label>Modified until<input id="until-date" type="date"></label></div>
+        <div id="list-labels" aria-hidden="true"><span>Type</span><span>Filename / location</span><span>Duration · Size</span></div>
         <div id="archive-items" class="media-list"></div><div id="archive-empty" class="empty"><div class="empty-icon">▤</div><h2>No media yet</h2><p class="muted">Add a file or scan a folder to build your archive.</p></div>
         <div id="pagination" class="pagination" hidden><button id="prev" class="secondary" type="button">Previous</button><span id="page-info" class="small muted"></span><button id="next" class="secondary" type="button">Next</button></div>
       </section>
@@ -68,14 +71,28 @@
       <div id="profiles-list" class="drive-list"></div>
     </section>
     <section id="workspace-matches" class="workspace" hidden><div class="heading"><div><h1>Matches</h1><p class="muted">Media relationship foundations are being prepared.</p></div></div><div class="panel empty"><h2>Coming in v0.0.4</h2><p class="muted">Automatic audio matching and synchronization are not implemented yet.</p></div></section>
-    <section id="workspace-projects" class="workspace" hidden><div class="heading"><div><h1>Projects</h1><p class="muted">The project workflow will be added in later versions.</p></div></div><div class="panel empty"><h2>Coming in v0.0.6</h2><p class="muted">Project assembly and the timeline are not implemented yet.</p></div></section>
+    <section id="workspace-projects" class="workspace" hidden>
+      <div class="heading"><div><h1>Projects</h1><p class="muted">Import a Final Cut XML export and reconnect its media to your archive.</p></div></div>
+      <form class="panel" id="xml-form">
+        <label for="xml-path">FCPXML file or .fcpxmld bundle</label>
+        <div class="path-row"><input id="xml-path" spellcheck="false" placeholder="/Volumes/Footage/Project.fcpxmld" required><button type="button" class="secondary" id="xml-choose">Choose export</button><button type="submit" class="primary" id="xml-submit">Import XML</button></div>
+        <p class="small muted">Read-only import. Confirmed links stay in Editing DNA. Scan your media folders in Archive first.</p>
+      </form>
+      <section id="xml-saved" hidden><div class="path-row"><select id="xml-list" aria-label="Imported XML exports"></select><button id="xml-refresh" type="button">Find media again</button></div></section>
+      <div id="xml-project" hidden>
+        <div id="xml-header"></div>
+        <div id="xml-timelines"></div>
+        <div class="panel-head"><h2>Source media <span id="xml-count" class="count"></span></h2></div>
+        <div id="xml-assets"></div><div id="xml-pages"></div>
+      </div>
+    </section>
     <div id="message" hidden></div>
   </main>
   <aside id="inspector-panel" class="inspector">
     <div class="inspector-head"><h2>Inspector</h2><span id="selection-status" class="muted small">No selection</span></div>
     <section id="empty" class="empty"><div class="empty-icon">▱</div><h2>No file selected</h2><p class="muted">Select an archive item or inspect a source with Tools.</p></section>
     <section id="result" hidden aria-label="Media information">
-      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p id="record-status" class="small break"></p><button id="retry-metadata" type="button" class="secondary" hidden>Retry metadata</button><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
+      <div class="file-title"><div class="section-label" id="kind"></div><h2 id="filename"></h2><p id="record-status" class="small break"></p><button id="xml-open" type="button" class="primary" hidden>Import XML</button><button id="retry-metadata" type="button" class="secondary" hidden>Retry metadata</button><button id="save-inspected" class="primary" type="button" hidden>Add to archive</button></div>
       <section id="preview-panel" class="preview-panel" hidden aria-label="Media preview">
         <div id="preview-media"></div><p id="preview-status" class="small muted" role="status"></p><button id="preview-retry" class="secondary" type="button" hidden>Retry preview</button>
       </section>

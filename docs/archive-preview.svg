@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">Editing DNA 0.0.3 — Archive</title>
+  <desc id="desc">Illustrated workspace with synthetic recordings, recent XML imports and an inspector for the selected camera clip.</desc>
+  <defs>
+    <style>
+      text {font-family:Arial,Helvetica,sans-serif;font-size:14px;fill:#17232e}
+      .strong {font-weight:bold} .title {font-size:26px;font-weight:bold}
+      .meta {font-size:12px;fill:#415467} .data {font-size:13px;font-weight:bold}
+      .label {font-size:11px;font-weight:bold;letter-spacing:1px;fill:#43586d}
+      .nav {font-weight:bold;font-size:15px} .head {font-size:17px;font-weight:bold}
+      .blue {fill:#174b90} .green {fill:#146754} .white {fill:#fff}
+      .small {font-size:12px} .line {stroke:#c8d2dc} .darkline {stroke:#b6c3cf}
+      .button {fill:#fff;stroke:#c8d2dc} .center {text-anchor:middle}
+      .end {text-anchor:end} .row {font-weight:bold;font-size:15px}
+    </style>
+    <g id="video" stroke="#205bac" fill="none" stroke-width="2" stroke-linejoin="round">
+      <rect x="1" y="5" width="15" height="14" rx="2"/><path d="M16 10l6-4v12l-6-4"/>
+    </g>
+    <path id="audio" d="M2 12h3l2-7 3 14 3-14 3 14 2-7h4" fill="none" stroke="#7640b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="xml" d="M7 6l-6 6 6 6m10-12 6 6-6 6M14 4l-4 16" stroke="#955408" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path id="package" d="M2 7l10-5 10 5v10l-10 5-10-5z M2 7l10 5 10-5M12 12v10" stroke="#087564" stroke-width="2" stroke-linejoin="round" fill="none"/>
+    <path id="disk" d="M1 4h12v8H1z M7 4V1h4M4 9h6" fill="none" stroke="#415467" stroke-width="1.25" stroke-linejoin="round"/>
+    <path id="chevron" d="M0 0l4 4-4 4" stroke="#415467" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <rect id="metric" width="132" height="58" rx="5" class="button"/>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#557c99"/><stop offset=".65" stop-color="#f8cc9d"/><stop offset="1" stop-color="#fcc887"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#94b7c9"/><stop offset="1" stop-color="#274258"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="987" y="199" width="274" height="154" rx="5"/></clipPath>
+  </defs>
+  <rect width="1280" height="760" fill="#fff"/>
+  <rect x="0" y="60" width="213" height="700" fill="#dce3e9"/>
+  <rect x="968" y="60" width="312" height="700" fill="#e4e9ef"/>
+  <path d="M0 60H1280M213 60V760M968 60V760" class="darkline"/>
+  <g transform="translate(24 15) skewX(-14)" fill="#237d69">
+    <rect y="6" width="7" height="19" rx="3"/><rect x="11" width="7" height="30" rx="3"/><rect x="22" y="3" width="7" height="23" rx="3"/>
+  </g>
+  <text x="64" y="37" style="font-size:21px;font-weight:bold">Editing DNA</text>
+  <rect x="200" y="17" width="55" height="25" rx="5" class="button"/>
+  <text x="227" y="34" class="meta center">0.0.3</text>
+  <circle cx="825" cy="30" r="4.5" fill="#237d69"/>
+  <text x="839" y="35" class="meta">Local · Originals read-only</text>
+  <rect x="1031" y="14" width="101" height="32" rx="5" class="button"/>
+  <text x="1081" y="35" class="data center">Dark mode</text>
+  <rect x="1142" y="14" width="119" height="32" rx="5" class="button"/>
+  <text x="1201" y="35" class="data center">Hide inspector</text>
+  <!-- Navigation -->
+  <text x="21" y="91" class="label">LIBRARY</text>
+  <rect x="12" y="105" width="189" height="39" rx="5" fill="#fff"/>
+  <rect x="12" y="105" width="4" height="39" rx="2" fill="#3675c6"/>
+  <g stroke="#415467" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#205bac" d="M27 117h17v15H27zM30 121h11M30 125h11M30 129h11"/>
+    <path d="M27 158h7l3 3h7v12H27zM27 165h17"/>
+    <path d="M30 201h11l3 7v5H27v-5zM27 208h17M40 210.5h1"/>
+    <path d="M27 244h16l-4-4M44 251H28l4 4"/>
+    <circle cx="34" cy="515" r="7"/><path d="M39 520l6 6"/>
+    <circle cx="35" cy="557" r="8"/><path d="M35 552v5l4 2"/>
+  </g>
+  <text x="56" y="130" class="nav blue">Archive</text>
+  <text x="56" y="171" class="nav">Projects</text>
+  <text x="56" y="212" class="nav">Drives</text>
+  <text x="56" y="253" class="nav">Matches</text><text x="185" y="252" class="meta end">Later</text>
+  <text x="21" y="296" class="label">IMPORTED XML</text>
+  <use xlink:href="#xml" transform="translate(26 314) scale(.8)"/>
+  <text x="55" y="329" class="data">North Shore</text>
+  <use xlink:href="#xml" transform="translate(26 348) scale(.8)"/>
+  <text x="55" y="363" class="data">Daybreak</text>
+  <path d="M20 390h173M20 449h173M20 661h173" class="darkline"/>
+  <use xlink:href="#chevron" x="30" y="415"/>
+  <text x="49" y="424" class="strong">Scan history</text>
+  <text x="184" y="424" class="meta end">12</text>
+  <text x="21" y="486" class="label">TOOLS</text>
+  <text x="55" y="521" class="strong">Media inspector</text>
+  <text x="55" y="562" class="strong">Device profiles</text>
+  <text x="21" y="688" class="label">ENVIRONMENT</text>
+  <circle cx="27" cy="708" r="4" fill="#237d69"/><text x="39" y="713" class="green small">FFprobe available</text>
+  <text x="21" y="734" class="meta">Python 3.13</text>
+  <!-- Archive, scan controls folded -->
+  <text x="236" y="104" class="title">Archive</text>
+  <text x="236" y="130" class="meta">Your local recordings, indexed without moving or copying files.</text>
+  <rect x="559" y="81" width="151" height="34" rx="5" class="button"/>
+  <text x="634" y="103" class="data center">Show scan controls</text>
+  <rect x="720" y="81" width="101" height="34" rx="5" class="button"/>
+  <text x="770" y="103" class="data center">Choose file</text>
+  <rect x="831" y="81" width="114" height="34" rx="5" fill="#237d69"/>
+  <text x="888" y="103" class="data white center">Choose folder</text>
+  <rect x="235" y="153" width="710" height="584" rx="7" class="button"/>
+  <text x="253" y="186" class="head">Media</text>
+  <text x="315" y="185" class="meta">9</text>
+  <rect x="816" y="165" width="111" height="30" rx="5" class="button"/>
+  <rect x="818" y="167" width="53" height="26" rx="4" fill="#dcecff"/>
+  <text x="844" y="185" class="data blue center">List</text><text x="898" y="185" class="meta center">Grid</text>
+  <rect x="252" y="209" width="585" height="34" rx="5" class="button"/>
+  <text x="265" y="231" class="meta">Search files or folders</text>
+  <rect x="847" y="209" width="80" height="34" rx="5" class="button"/>
+  <text x="887" y="231" class="data center">Filters</text>
+  <text x="256" y="269" class="label">TYPE</text>
+  <text x="307" y="269" class="label">FILENAME / LOCATION</text>
+  <text x="916" y="269" class="label end">DURATION · SIZE</text>
+  <path d="M252 280H927" class="line"/>
+  <path d="M252 451H927M252 549H927M252 647H927" stroke="#f6f8fb" stroke-width="49"/>
+  <path d="M252 427H927M252 476H927M252 525H927M252 574H927M252 623H927M252 672H927" class="line"/>
+  <rect x="252" y="329" width="675" height="49" fill="#dcecff" stroke="#3675c6" rx="3"/>
+  <path d="M254 330V377" stroke="#3675c6" stroke-width="3"/>
+  <g transform="translate(0 280)">
+    <use xlink:href="#video" x="265" y="12"/>
+    <text x="307" y="21" class="row">DJI_0042.MOV</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Field SSD / North Shore / Camera A</text>
+    <text x="916" y="29" class="meta end">83.25 s · 534 MiB</text>
+  </g>
+  <g transform="translate(0 329)">
+    <use xlink:href="#video" x="265" y="12"/>
+    <text x="307" y="21" class="row blue">DJI_0043.MOV</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Field SSD / North Shore / Camera A</text>
+    <text x="916" y="29" class="meta end">134 s · 824 MiB</text>
+  </g>
+  <g transform="translate(0 378)">
+    <use xlink:href="#audio" x="265" y="12"/>
+    <text x="307" y="21" class="row">DJI_MIC_001.WAV</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Field SSD / North Shore / Sound</text>
+    <text x="916" y="29" class="meta end">513 s · 47 MiB</text>
+  </g>
+  <g transform="translate(0 427)">
+    <use xlink:href="#xml" x="265" y="12"/>
+    <text x="307" y="21" class="row">North Shore.fcpxml</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Macintosh HD / Exports</text>
+    <text x="916" y="29" class="meta end">– · 12 KiB</text>
+  </g>
+  <g transform="translate(0 476)">
+    <use xlink:href="#video" x="265" y="12"/>
+    <text x="307" y="21" class="row">IMG_2871.MOV</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Field SSD / North Shore / Camera B</text>
+    <text x="916" y="29" class="meta end">43.2 s · 240 MiB</text>
+  </g>
+  <g transform="translate(0 525)">
+    <use xlink:href="#video" x="265" y="12"/>
+    <text x="307" y="21" class="row">IMG_2872.MOV</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Field SSD / North Shore / Camera B</text>
+    <text x="916" y="29" class="meta end">18.1 s · 82 MiB</text>
+  </g>
+  <g transform="translate(0 574)">
+    <use xlink:href="#audio" x="265" y="12"/>
+    <text x="307" y="21" class="row">Room tone.WAV</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Field SSD / North Shore / Sound</text>
+    <text x="916" y="29" class="meta end">63.7 s · 12 MiB</text>
+  </g>
+  <g transform="translate(0 623)">
+    <use xlink:href="#video" x="265" y="12"/>
+    <text x="307" y="21" class="row">IMG_2874.MP4</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Archive SSD / Daybreak / Camera</text>
+    <text x="916" y="29" class="meta end">97.5 s · 510 MiB</text>
+  </g>
+  <g transform="translate(0 672)">
+    <use xlink:href="#package" x="265" y="12"/>
+    <text x="307" y="21" class="row">Daybreak.fcpbundle</text>
+    <use xlink:href="#disk" x="307" y="26"/>
+    <text x="327" y="37" class="meta">Archive SSD / Daybreak / Libraries</text>
+    <text x="916" y="29" class="meta end">– · 4 KiB</text>
+  </g>
+  <!-- Inspector and an original, illustrative landscape frame -->
+  <text x="987" y="95" class="head">Inspector</text>
+  <text x="1259" y="95" class="meta end">Archive entry</text>
+  <path d="M987 109H1261" class="darkline"/>
+  <text x="987" y="131" class="label blue">VIDEO</text>
+  <text x="987" y="155" class="head">DJI_0043.MOV</text>
+  <text x="987" y="177" class="meta">online · ready</text>
+  <g clip-path="url(#frame)">
+    <path d="M987 199h274v154H987z" fill="url(#sky)"/>
+    <circle cx="1186" cy="249" r="13" fill="#fff3cd"/>
+    <path d="M987 238l51 26 36-22 12 4 41 22 17-11 38 16 79-39v59H987" fill="#77889b"/>
+    <path d="M987 250l25 6 31 16 32-10 47 15 33-5 24 6 82-25v44H987" fill="#415f73"/>
+    <path d="M987 283h274v70H987z" fill="url(#lake)"/>
+    <path d="M987 261l20 2 28 14 58 10-38 7-68 1zM1261 264l-44 13-38 6 82 6z" fill="#253c4a"/>
+    <path d="M1180 286h16m-24 4h27m-20 4h15m-22 4h29" stroke="#eec59e" opacity=".8"/>
+    <path d="M987 317l52-18 74 31 101-26 47 4v45H987" fill="#132631"/>
+    <rect x="987" y="326" width="274" height="27" fill="#101c27" opacity=".9"/>
+    <path d="M1001 334l9 5-9 5z" fill="white"/>
+    <path d="M1022 339H1198" stroke="#89949b" stroke-width="3"/>
+    <path d="M1022 339H1076" stroke="#fff" stroke-width="3"/>
+    <circle cx="1076" cy="339" r="4" fill="white"/>
+    <text x="1249" y="343" class="white small end">2:14</text>
+  </g>
+  <text x="988" y="375" class="meta">Paused</text>
+  <use xlink:href="#metric" x="987" y="391"/><use xlink:href="#metric" x="1129" y="391"/>
+  <use xlink:href="#metric" x="987" y="458"/><use xlink:href="#metric" x="1129" y="458"/>
+  <text x="998" y="412" class="meta">Resolution</text><text x="1140" y="412" class="meta">Frame rate</text>
+  <text x="998" y="435" class="strong">3840 × 2160</text><text x="1140" y="435" class="strong">29.97 fps</text>
+  <text x="998" y="479" class="meta">Duration</text><text x="1140" y="479" class="meta">File size</text>
+  <text x="998" y="502" class="strong">134 s</text><text x="1140" y="502" class="strong">824 MiB</text>
+  <path d="M987 531H1261M987 566H1261M987 601H1261M987 636H1261M987 671H1261M987 706H1261" class="darkline"/>
+  <use xlink:href="#chevron" x="994" y="544"/><text x="1010" y="553" class="data">File information</text>
+  <use xlink:href="#chevron" x="994" y="579"/><text x="1010" y="588" class="data">Device profile</text>
+  <use xlink:href="#chevron" x="994" y="614"/><text x="1010" y="623" class="data">Technical metadata</text>
+  <use xlink:href="#chevron" x="994" y="649"/><text x="1010" y="658" class="data">Timestamps</text>
+  <use xlink:href="#chevron" x="994" y="684"/><text x="1010" y="693" class="data">Scan &amp; storage details</text>
+  <use xlink:href="#chevron" x="994" y="719"/><text x="1010" y="728" class="data">Raw metadata (JSON)</text>
+  <rect x=".5" y=".5" width="1279" height="759" stroke="#b6c3cf" fill="none"/>
+</svg>

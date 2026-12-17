@@ -13,6 +13,7 @@ class Element {
   };}
   append(...nodes){for(const node of nodes){node.parent=this;this.children.push(node);}}
   add(node){this.append(node);}
+  prepend(node){this.children.unshift(node);}
   replaceChildren(...nodes){this.children=[];this.append(...nodes);}
   setAttribute(k,v){this.attributes[k]=v;}
   removeAttribute(k){delete this.attributes[k];}
@@ -29,11 +30,12 @@ const document={
   querySelector:()=>mode,querySelectorAll:()=>[],
   createElement:tag=>new Element(tag),createElementNS:(ns,tag)=>new Element(tag),documentElement:new Element("html")
 };
-const context=vm.createContext({document,console,Option:Element,localStorage:{getItem:()=>null,setItem(){}},
+const context=vm.createContext({document,console,window:{addEventListener(){},confirm:()=>true},Option:Element,localStorage:{getItem:()=>null,setItem(){}},
   setTimeout:(fn,ms)=>{const id=++sequence;timers.set(id,{fn,ms});return id;},
   clearTimeout:id=>timers.delete(id),setInterval:()=>1,clearInterval:()=>{}});
 const src=fs.readFileSync(path.join(__dirname,"../editing_dna/static/app.js"),"utf8");
-vm.runInContext(src.replace(/\binit\(\);\s*$/,""),context);
+vm.runInContext(src,context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../editing_dna/static/projects.js"),"utf8"),context);
 const evaluate=code=>vm.runInContext(code,context);
 const notifications=document.getElementById("notifications");
 (async()=>{
@@ -140,4 +142,40 @@ const notifications=document.getElementById("notifications");
   context.storeRecord.availability="offline";
   assert(evaluate("storageIcon(storeRecord)").title.includes("offline"));
   console.log("PASS storage icons distinguish unavailable and unknown identities");
+
+  evaluate('showScanControls(false)');
+  assert(document.getElementById("archive-form").hidden);
+  document.getElementById("work-controls").listeners.click();
+  assert.equal(document.getElementById("archive-form").hidden,false);
+  for(const [kind,symbol] of Object.entries({video:"video",audio:"audio",fcpxml:"xml",fcpxml_package:"xml",fcp_library:"package"})){
+    assert.equal(evaluate('typeIcon({kind:"'+kind+'"}).className'),"symbol symbol-"+symbol);
+  }
+  console.log("PASS scan controls and media type symbols");
+
+  context.projectDoc={id:"p",name:"Sample",version:"1.11",imported_at:"2026-01-01T10:00:00Z",
+    source:"/Example.fcpxmld",warnings:[],timelines:[],total:1,page_size:25,
+    assets:[{id:"r2",filename:"Shot.MOV",video_format:{fps:"25"},representations:[],
+      status:"ambiguous",candidate_count:1,candidates:[{id:"c",name:"Shot.MOV",path:"/Original/Shot.MOV",
+      availability:"offline",reasons:["Filename"],conflicts:[]}]}]};
+  evaluate('token="demo";catalog=async route=>route==="xml-imports"?[projectDoc]:projectDoc');
+  await evaluate("projects.open()");
+  assert.equal(document.getElementById("recent-imports").children.length,1);
+  const asset=document.getElementById("xml-assets").children[0];
+  assert.equal(asset.children[0].children[1].textContent,"ambiguous");
+  const candidate=asset.children[1].children.find(c=>c.className==="xml-candidate");
+  const controls=candidate.children.find(c=>c.className==="actions");
+  assert.equal(controls.children[2].textContent,"Confirm link");
+  assert.equal(controls.children[2].disabled,true);
+  console.log("PASS recent imports and offline candidate cannot be confirmed");
+
+  let releaseOld;
+  context.old=()=>new Promise(resolve=>{releaseOld=resolve;});
+  evaluate('catalog=async route=>route==="xml-imports"?[projectDoc]:old()');
+  const pending=evaluate("projects.open()");
+  await new Promise(resolve=>setImmediate(resolve));
+  evaluate('catalog=async route=>route==="xml-imports"?[projectDoc]:({...projectDoc,name:"Latest"})');
+  await evaluate("projects.open()");
+  releaseOld({...context.projectDoc,name:"Stale"});await pending;
+  assert.equal(document.getElementById("xml-header").children[0].children[0].textContent,"Latest");
+  console.log("PASS stale project result cannot replace the latest selection");
 })().catch(err=>{console.error(err);process.exitCode=1;});

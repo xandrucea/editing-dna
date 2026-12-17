@@ -36,7 +36,7 @@ def local_media_path(value):
         if not path.is_absolute():
             raise MediaError("Enter an absolute path.")
         if path.suffix.lower() not in MEDIA_EXTENSIONS:
-            raise MediaError("This format cannot be inspected as media. XML import is planned.")
+            raise MediaError("This format cannot be inspected as media. Use Projects to import FCPXML.")
         path = path.resolve(strict=True)
         if path.suffix.lower() not in MEDIA_EXTENSIONS or not stat.S_ISREG(path.stat().st_mode):
             raise MediaError("Select a regular media file.")

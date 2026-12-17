@@ -61,6 +61,28 @@ class PlaybackHistoryTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_project_api_auth_and_reversible_links(self):
+        media = self.catalog.add(str(self.copy("camera/IMG_0001.MOV")))
+        export = {"path": str(FIXTURES/"xml/old_project.fcpxml")}
+        prefix = "/api/catalog/xml-"
+        self.assertEqual(self.request("GET", "/projects.js")[0], 200)
+        self.assertEqual(self.request("POST", prefix+"import", export,
+                         {"X-Editing-DNA-Token": "bad"})[0], 403)
+
+        def post(route, data):
+            status, body, _ = self.request("POST", prefix+route, data)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        selection = {"import_id": post("import", export)["id"]}
+        self.assertEqual(post("imports", {})[0]["assets"], 1)
+        self.assertEqual(post("clips", dict(selection, index=0))["total"], 1)
+        link = dict(selection, ref="r2", confirm=True)
+        self.assertEqual(self.request("POST", prefix+"link", link)[0], 422)
+        self.assertTrue(post("link", dict(link, file_id=media["id"]))["linked"])
+        self.assertEqual(post("project", selection)["assets"][0]["status"], "confirmed")
+        self.assertFalse(post("link", dict(link, file_id=None))["linked"])
+
     def ticket(self,p):
         entry=self.catalog.add(str(p))
         status,body,_=self.request("POST","/api/catalog/preview",{"id":entry["id"]})

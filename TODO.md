@@ -1,6 +1,6 @@
 # Editing DNA — central project roadmap
 
-**Plan v1.3 · 2026-12-17 · Public English edition · v0.0.2.3 archive refinement implemented; remaining local acceptance pending.**
+**Plan v1.3 · 2026-12-17 · Public English edition · v0.0.3 FCPXML import and local relinking implemented. Mac acceptance pending.**
 
 This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement. Maintain only this TODO as the authoritative development plan.
 
@@ -100,11 +100,14 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 
 ### v0.0.3 — FCPXML import and relinking
 
-- [ ] Read-only import of old FCPXML/XML packages: assets, timelines, start/end, roles and relevant metadata; handle XML versions explicitly.
-- [ ] Catalog old .fcpbundle and backups; initially export XML from a copy in Final Cut; no direct proprietary database editing.
-- [ ] Find sources using original path, basename, duration, frame rate and other metadata. Consider converted MOV/MP4; never match by name alone.
-- [ ] Hash on demand for byte-identical duplicates; expand fingerprints later. XML alone without original/proxy/reference cannot establish identity visually.
-- [ ] Status: confirmed, likely, ambiguous, offline, missing. Manually confirm uncertain matches; never overwrite old XML.
+- [x] Read-only import of old FCPXML/XML packages: assets, timelines, start/end, roles and relevant metadata; handle XML versions explicitly.
+- [x] Catalog old .fcpbundle and backups; initially export XML from a copy in Final Cut; no direct proprietary database editing.
+- [x] Find sources using original path, basename, duration, frame rate and other metadata. Consider converted MOV/MP4; never match by name alone.
+- [x] Hash on demand for byte-identical duplicates; expand fingerprints later. XML alone without original/proxy/reference cannot establish identity visually.
+- [x] Status: confirmed, likely, ambiguous, offline, missing. Manually confirm uncertain matches; never overwrite old XML.
+- [x] Add an illustrated README preview with synthetic data. Darken both side panes, separate file types by shape and color, and allow compact browsing with scan controls folded.
+- [x] Verify synthetic FCPXML 1.8 and 1.11, duplicate names, MOV/MP4, offline and modified media, reversible links, import persistence and API checks. 51 Python and 13 JS tests passed.
+- [ ] **Local acceptance on Intel macOS:** verify native XML/bundle picker, real exports with roles and timing, media on a reconnected drive, player and pane layout. Browser automation could not launch here. Earlier hardware checks remain open.
 - **Acceptance:** import an old project, find moved file, do not auto-match incorrect same-name file, show offline source.
 
 ### v0.0.4 — DJI audio matching and synchronization
@@ -234,4 +237,4 @@ This consolidated plan replaces v1.0 and the separate Cut Replay v1.1 supplement
 
 ## 7. Prompt for next iteration
 
-> Use the central plan v1.3 and the current GitHub code v0.0.2.3. Confirm outstanding local acceptance of v0.0.2.1 through v0.0.2.3 before continuing. Then implement only v0.0.3: read-only FCPXML import, version handling, archive candidate search and explicit relinking status. Never overwrite source XML or edit Final Cut libraries directly. Do not advance audio matching, drag-and-drop or FCPXML export. Maintain TODO, README, CHANGELOG and Git; original media read-only. Deliver regression tests, local test instructions and unresolved issues. No daily automation.
+> Use plan v1.3 and the current GitHub code v0.0.3. Review outstanding local acceptance before starting v0.0.4. Work on DJI audio matching and synchronization only, starting with a small testable step. Preserve all original media, import snapshots and local decisions. Keep suggestions reviewable and reversible. Maintain TODO, README, CHANGELOG and Git. Document actual tests and pending Mac checks. No daily automation.

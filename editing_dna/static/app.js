@@ -15,7 +15,7 @@ function icon(name,label){
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),line=document.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");line.setAttribute("d",iconPaths[name]||iconPaths.unknown);svg.append(line);wrap.append(svg);return wrap;
 }
-function typeIcon(record){return icon(record.kind==="audio"?"audio":["video","screen_candidate"].includes(record.kind)?"video":["xml","fcpxml"].includes(record.kind)?"xml":"package",kinds[record.kind]||record.kind);}
+function typeIcon(record){return icon(record.kind==="audio"?"audio":["video","screen_candidate"].includes(record.kind)?"video":["xml","fcpxml","fcpxml_package"].includes(record.kind)?"xml":"package",kinds[record.kind]||record.kind);}
 function storageIcon(record){const known=record.location==="internal"||record.location==="external";const name=record.availability!=="online"?"unavailable":known?record.location:"unknown";return icon(name,(record.availability!=="online"?record.availability+" · ":"")+(known?record.location+" drive":"unknown storage type")+" · "+record.volume_label);}
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;}
@@ -56,6 +56,17 @@ async function action(key,button,label,fn){
 function scanButtons(){
   for(const b of document.querySelectorAll("#scan-path-button,#scan-native,.rescan-button"))b.disabled=scanLive||scanStarting||busy||!token||(b.id==="scan-native"&&(!nativeAvailable||!ready))||b.dataset.offline==="true";
 }
+function showScanControls(visible){
+  $("archive-form").hidden=!visible;
+  $("work-controls").textContent=visible?"Hide scan controls":"Show scan controls";
+  $("work-controls").setAttribute("aria-expanded",String(visible));
+}
+$("work-controls").addEventListener("click",()=>showScanControls($("archive-form").hidden));
+$("toggle-filters").addEventListener("click",()=>{
+  const visible=$("archive-filters").hidden;
+  $("archive-filters").hidden=!visible;
+  $("toggle-filters").setAttribute("aria-expanded",String(visible));
+});
 function selectedScanMode(){return document.querySelector('input[name="scan-mode"]:checked').value;}
 function updateScanMode(){const mode=selectedScanMode();$("scan-path-button").textContent="Start "+modeLabels[mode].toLowerCase();$("scan-native").textContent="Choose folder";if(mode==="deep")$("scan-options").open=true;else $("confirm-deep").checked=false;}
 for(const radio of document.querySelectorAll('input[name="scan-mode"]'))radio.addEventListener("change",updateScanMode);
@@ -64,7 +75,7 @@ function setBusy(value){busy=value;for(const id of ["native","add-native","scan-
 async function post(route,data={}){const r=await fetch("/api/"+route,{method:"POST",headers:{"Content-Type":"application/json","X-Editing-DNA-Token":token},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error||"Request failed.");return result;}
 async function catalog(action,data={}){return (await post("catalog/"+action,data)).result;}
 async function run(fn){try{await fn();}catch(e){msg(e.message,true);}}
-function view(name){currentView=name;for(const panel of document.querySelectorAll(".workspace"))panel.hidden=panel.id!=="workspace-"+name;for(const b of document.querySelectorAll(".nav")){const active=b.dataset.view===name;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}if(name==="archive")run(loadArchive);if(name==="drives"){lastDriveSignature="";run(loadVolumes);}if(name==="profiles")run(loadProfiles);}
+function view(name){currentView=name;for(const panel of document.querySelectorAll(".workspace"))panel.hidden=panel.id!=="workspace-"+name;for(const b of document.querySelectorAll(".nav")){const active=b.dataset.view===name;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}if(name==="archive")run(loadArchive);if(name==="drives"){lastDriveSignature="";run(loadVolumes);}if(name==="profiles")run(loadProfiles);if(name==="projects")run(()=>projects.open());}
 for(const b of document.querySelectorAll(".nav"))b.addEventListener("click",()=>view(b.dataset.view));
 function theme(dark){document.documentElement.dataset.theme=dark?"dark":"light";$("theme").textContent=dark?"Light mode":"Dark mode";try{localStorage.setItem("editing-dna-theme",dark?"dark":"light");}catch(e){}}
 try{theme(localStorage.getItem("editing-dna-theme")==="dark");}catch(e){theme(false);}
@@ -142,6 +153,7 @@ function render(media,record=null,sample=false,provided=null){
   $("kind").textContent=record?kinds[record.kind]||record.kind:media.has_video?(media.has_audio?"VIDEO + AUDIO":"VIDEO WITHOUT AUDIO"):"AUDIO";
   $("selection-status").textContent=record?"Archive entry":sample?"Synthetic sample":"Preview";
   $("record-status").textContent=record?(record.availability+" · "+record.probe_state+(record.error?" · "+record.error:"")):sample?"Synthetic test media":"Metadata read · not stored";
+  $("xml-open").hidden=!record||record.availability!=="online"||!/(?:\.fcpxml[d]?|\.xml)$/i.test(record.path);
   $("save-inspected").hidden=!!record||sample||!media;
   $("retry-metadata").hidden=!record||record.probe_state!=="error"||record.availability!=="online";
   $("assign-panel").hidden=!record;populateProfileSelect(record?.profile_id);
@@ -181,7 +193,7 @@ $("add-native").addEventListener("click",()=>action("picker",$("add-native"),"Op
 async function add(path){if(busy)return;if(!path.trim()){msg("Enter an absolute file path.",true);return;}const requested=++entryRequest;selectionPending=false;setBusy(true);const pending=notice("Adding file …","pending");try{const record=await catalog("add",{path});if(record.queued){queueStates.set(record.queue_id,"queued");await loadQueue();notice("File queued","info","It will be indexed after the current operation.");return;}if(requested===entryRequest)render(record.media,record);await loadVolumes();await loadArchive();msg(record.probe_state==="error"?"File cataloged; metadata inspection failed.":"File added to archive. No media copied.",record.probe_state==="error");}catch(e){msg(e.message,true);}finally{dismissNotice(pending);setBusy(false);}}
 $("add-path").addEventListener("click",()=>add($("archive-path").value));$("save-inspected").addEventListener("click",()=>{if(selected&&!selected.id&&!selected.sample)add(selected.path);});
 $("archive-form").addEventListener("submit",e=>{e.preventDefault();action("start-scan",$("scan-path-button"),"Starting scan …",()=>startScan($("archive-path").value));});
-$("scan-native").addEventListener("click",()=>action("start-scan",$("scan-native"),"Opening folder picker …",async()=>{if(busy)return;setBusy(true);try{const r=await post("pick-folder");if(r.cancelled)return;$("archive-path").value=r.path;await startScan(r.path);}finally{setBusy(false);}}));
+$("scan-native").addEventListener("click",()=>action("start-scan",$("scan-native"),"Opening folder picker …",async()=>{if(busy)return;setBusy(true);try{showScanControls(true);const r=await post("pick-folder");if(r.cancelled)return;$("archive-path").value=r.path;await startScan(r.path);}finally{setBusy(false);}}));
 function scanOptions(){return {mode:selectedScanMode(),exclusions:$("scan-exclusions").value.split("\n").map(x=>x.trim()).filter(Boolean),confirm_root:$("confirm-root").checked,confirm_deep:$("confirm-deep").checked};}
 async function startScan(path,options=scanOptions()){
   if(scanLive||scanStarting)throw new Error("A scan is already running.");
@@ -217,7 +229,7 @@ function startPoll(){
   if(scanTimer)return;
   scanTimer=setInterval(async()=>{
     if(scanPollBusy)return;scanPollBusy=true;
-    try{const job=await catalog("scan-status");displayScan(job);if(!scanLive){clearInterval(scanTimer);scanTimer=null;await loadVolumes();await loadArchive();await refreshSelected();await loadHistory();}else if(currentView==="archive")await loadArchive();}
+    try{const job=await catalog("scan-status");displayScan(job);if(!scanLive){clearInterval(scanTimer);scanTimer=null;await loadVolumes();await loadArchive();await refreshSelected();await loadHistory();if(currentView==="projects")projects.markChanged();}else if(currentView==="archive")await loadArchive();}
     catch(e){if(scanNotice){notice("Scan status unavailable","pending","Retrying connection to the local server …",scanNotice);scanNotice.progressSignature="";}}
     finally{scanPollBusy=false;}
   },1200);
@@ -227,6 +239,9 @@ $("cancel-scan").addEventListener("click",()=>action("scan-control",$("cancel-sc
 function filters(){return {q:$("search").value,kind:$("filter-kind").value,volume:$("filter-volume").value,availability:$("filter-availability").value,probe_state:$("filter-probe").value,from_date:$("from-date").value,until_date:$("until-date").value,page};}
 async function loadArchive(){
   if(!token)return;const id=++requestNumber;const data=await catalog("list",filters());if(id!==requestNumber)return;total=data.total;if(page>0&&!data.items.length){page=0;return loadArchive();}$("count").textContent=total.toLocaleString("en-US");
+  const count=Object.entries(filters()).filter(([k,v])=>!["q","page"].includes(k)&&v).length;
+  $("toggle-filters").textContent=count?"Filters ("+count+")":"Filters";
+  $("list-labels").hidden=grid||!data.items.length;
   const signature=JSON.stringify(data.items);
   if(signature!==lastArchiveSignature){
     lastArchiveSignature=signature;$("archive-items").replaceChildren();
@@ -246,7 +261,7 @@ async function loadArchive(){
 }
 $("prev").addEventListener("click",()=>{page--;run(loadArchive);});$("next").addEventListener("click",()=>{page++;run(loadArchive);});
 for(const id of ["filter-kind","filter-volume","filter-availability","filter-probe","from-date","until-date"])$(id).addEventListener("change",()=>{page=0;run(loadArchive);});$("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=0;run(loadArchive);},200);});
-function mode(value){grid=value;$("archive-items").classList.toggle("grid",grid);for(const [id,active] of [["list-view",!grid],["grid-view",grid]]){$(id).classList.toggle("selected",active);$(id).setAttribute("aria-pressed",String(active));}}
+function mode(value){grid=value;$("list-labels").hidden=grid||!total;$("archive-items").classList.toggle("grid",grid);for(const [id,active] of [["list-view",!grid],["grid-view",grid]]){$(id).classList.toggle("selected",active);$(id).setAttribute("aria-pressed",String(active));}}
 $("list-view").addEventListener("click",()=>mode(false));$("grid-view").addEventListener("click",()=>mode(true));
 function historyDuration(run){if(run.status==="interrupted")return "Unknown (interrupted)";if(!run.finished_at)return "In progress / unknown";const seconds=(Date.parse(run.finished_at)-Date.parse(run.started_at))/1000;return Number.isFinite(seconds)&&seconds>=0?duration(seconds):"Unknown";}
 async function loadHistory(){
@@ -352,16 +367,16 @@ async function periodic(){
       const editingDrive=currentView==="drives"&&document.activeElement?.tagName==="INPUT";
       const driveChanged=editingDrive?false:await loadVolumes();
       if(currentView==="archive"&&(driveChanged||queueChanged))await loadArchive();
-      if(driveChanged||queueChanged)await refreshSelected();
+      if(driveChanged||queueChanged){await refreshSelected();if(currentView==="projects")projects.markChanged();}
     }
   }catch(e){}finally{periodicBusy=false;}
 }
 async function init(){
   try{const r=await fetch("/api/status");if(!r.ok)throw new Error("Local server unavailable.");const data=await r.json(),env=data.environment;token=data.token;ready=!!env.ffprobe&&env.python_supported;nativeAvailable=env.native_picker;$("version").textContent=data.version;
     $("dependency").replaceChildren(el("div",env.ffprobe?"● FFprobe available":"● FFprobe missing",env.ffprobe?"good small":"warn small"),el("div","Python "+env.python,"muted small"));$("environment").replaceChildren();kv($("environment"),[["Operating system",env.os],["Architecture",env.architecture],["Python",env.python],["FFprobe",env.ffprobe||"Missing"],["FFmpeg",env.ffmpeg||"Missing"],["Final Cut Pro",env.final_cut||"Not detected / not checked"],["Free space",size(env.free_space_bytes)]]);
-    $("samples").replaceChildren();for(const sample of data.samples){const b=el("button",sample.label,"sample");b.type="button";b.append(el("small",sample.kind==="xml"?"XML · Import planned":sample.kind==="invalid"?"Negative test · deliberately damaged":sample.kind));if(sample.kind==="xml")b.disabled=true;else{b.dataset.selectable="yes";b.addEventListener("click",()=>{$("path").value=sample.path;inspect("inspect",sample.path,true);});}$("samples").append(b);}
+    $("samples").replaceChildren();for(const sample of data.samples){const b=el("button",sample.label,"sample");b.type="button";b.append(el("small",sample.kind==="xml"?"XML · Open in Projects":sample.kind==="invalid"?"Negative test · deliberately damaged":sample.kind));if(sample.kind==="xml")b.addEventListener("click",()=>projects.stage(sample.path));else{b.dataset.selectable="yes";b.addEventListener("click",()=>{$("path").value=sample.path;inspect("inspect",sample.path,true);});}$("samples").append(b);}
     if(!data.samples.length)$("samples").append(el("p","Generate optional samples with scripts/generate_fixtures.py.","muted small"));
-    await Promise.all([loadVolumes(),loadProfiles(),loadArchive(),loadQueue()]);setInterval(periodic,4000);const job=await catalog("scan-status");displayScan(job);if(scanLive)startPoll();if(!ready)msg("Install FFprobe before inspecting or scanning media.",true);setBusy(false);
+    await Promise.all([loadVolumes(),loadProfiles(),loadArchive(),loadQueue()]);setInterval(periodic,4000);run(()=>projects.list());const job=await catalog("scan-status");displayScan(job);if(scanLive)startPoll();if(!ready)msg("Install FFprobe before inspecting or scanning media.",true);setBusy(false);
   }catch(e){msg(e.message,true);}
 }
-init();
+window.addEventListener("DOMContentLoaded",init);

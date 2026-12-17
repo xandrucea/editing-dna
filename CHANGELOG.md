@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.0.3 — 2026-12-17
+
+- Added Projects and recent imports. Read standalone FCPXML and Info.fcpxml in export bundles on request. Show source assets, media representations, timeline items, roles and rational ranges. Unsupported input fails without committing a partial import.
+- Added local candidate review with path, stem, duration, frame rate, dimensions and audio evidence. Handle converted files, ambiguous names, disconnected drives, manual search and on-demand duplicate comparison. Explicit links survive restart and can be removed. Source files, XML and Final Cut databases remain untouched.
+- Added four tables and a lookup index to existing SQLite v2 catalogs without changing user_version. Imports with identical path and digest reuse the same snapshot.
+- Darkened navigation and inspector panels around the white workspace. Added distinct file colors, alternating rows, compact filters, collapsible scan controls and an illustrated README preview.
+- Passed 51 Python tests and 13 JavaScript behavior checks on Linux. Playwright smoke coverage now includes project import, search and persistence. Chromium could not launch because its executable was missing. Real Final Cut exports, macOS dialogs, physical drives, codecs and visual layout still need local acceptance.
+- No XML export, Final Cut database integration, audio alignment or automated development.
+
 ## v0.0.2.3 — 2026-12-17
 
 - Actual local browser media player: the previous release displayed a file-type glyph and loaded only metadata. New capability-scoped read-only HTTP streaming supports MIME, HEAD, full and single-range responses with source identity and fingerprint checks. Explicit loading, ready, playback and error states; XML has no player. Browser codec support varies; no automatic conversion or cache.

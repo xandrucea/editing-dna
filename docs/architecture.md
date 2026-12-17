@@ -1,4 +1,4 @@
-# Architecture — v0.0.2.3
+# Architecture — v0.0.3
 
 Local browser application with a Python standard-library backend and SQLite, reducing install requirements on Intel macOS. FFprobe inspects containers/tracks. No generative AI.
 
@@ -11,6 +11,7 @@ Browser (HTML/CSS/JS)
         │     ├── Volume identity (diskutil UUID / weaker fallback)
         │     ├── Read-only directory walk and incremental file records
         │     └── Device time profiles
+        ├── Projects: explicit export → bounded FCPXML reader → SQLite snapshots and links
         ├── Media: path validation → FFprobe → structured metadata
         └── Playback: authenticated selection → expiring per-file capability → read-only HTTP ranges
 ```
@@ -28,6 +29,14 @@ SQLite user_version 2 initializes transactionally; v1 is backed up with SQLite's
 - Raw time values and provenance retained. Device profiles are manual, optional date range and signed seconds correction, no inferred timezone/DST or correction of filesystem times. A split BWF date/time can yield an explicitly derived value with unknown timezone.
 - Session memberships independent of file identity: many-to-many source ranges and offsets (rational pairs), roles, status, provenance, locks and history. Separate recording and variant tables. Projects, versions, clips and operations are schema foundations only; operation rows append-only by triggers. No edit/replay behavior yet.
 
+## FCPXML and local links
+
+An explicit local path is read once with file fingerprint checks. Expat rejects internal subsets, custom entities and external DTDs. Limits include 32 MiB, depth 96, 200,000 elements, 20,000 assets and 2,000 timelines. A normal fcpxml doctype is allowed. Only recognized attributes are extracted. XML source URLs are strings for comparison and never authorize file or network access. Rational seconds are retained, including local start, offset and end where available. A retimed item has no computed source end.
+
+Four additive tables preserve the v2 catalog. `xml_imports` identifies an export snapshot by canonical path and SHA-256. `xml_assets` stores source metadata and representations. `xml_timelines` stores timeline summaries and ordered items. `xml_links` stores only manual choices with file ID, size, modification time and confirmation time. A new snapshot is committed in one transaction. File aliases are resolved when looking up a choice.
+
+The Projects UI requests 25 assets or clips per page. Candidate lookup builds a normalized filename-stem index from lightweight catalog fields per page, then reads probe data only for shortlisted files. Names are case-folded and NFC normalized. Contradictions block a likely result. A user can inspect, manually search and choose another source. Confirmation checks the current drive identity, regular file, size and mtime. A changed indexed fingerprint demotes a previous confirmation. Hash comparison runs only on demand, reads 1 MiB blocks and shares a single lock with imports. No source XML, library or media writes.
+
 ## Validation and later work
 
-Linux tests cover schema, media, HTTP and simulated drive identity/reconnect. Owner confirmed v0.0.1 Mac acceptance; v0.0.2.3 has HTTP playback/seek, history and UI state tests; real Mac/NTFS, browser playback and visual acceptance remain open. Refer to TODO for next work; no FCPXML parsing, audio matching, project assembly or replay implementations in this version. App does not use a Final Cut SDK.
+Linux tests cover schema, media, HTTP and simulated drive identity/reconnect. Owner confirmed v0.0.1 Mac acceptance; v0.0.2.3 has HTTP playback/seek, history and UI state tests; real Mac/NTFS, browser playback and visual acceptance remain open. Refer to TODO for next work; v0.0.3 adds synthetic FCPXML and local relinking tests. Audio matching, XML export, project assembly and replay are future milestones. App does not use a Final Cut SDK.

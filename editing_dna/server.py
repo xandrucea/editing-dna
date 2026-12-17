@@ -17,12 +17,14 @@ from .environment import inspect_environment
 from .media import MediaError, inspect_media
 from .catalog import Catalog, CatalogError, default_database
 from .playback import Previews, byte_range
+from .relink import Relinker
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
 FIXTURES = ROOT / "fixtures"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/projects.js": ("projects.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
 MAX_BODY = 32768
 
@@ -71,6 +73,7 @@ class LocalServer(ThreadingHTTPServer):
         self.previews = Previews()
         try:
             self.catalog = catalog or Catalog(database or default_database(), fixtures=FIXTURES)
+            self.relink = Relinker(self.catalog)
             self.catalog.refresh_volumes()
             self.catalog.start_maintenance()
         except BaseException:
@@ -230,7 +233,9 @@ class Handler(BaseHTTPRequestHandler):
     def catalog_post(self, action, data):
         c = self.server.catalog
         try:
-            if action == "list":
+            if action.startswith("xml-"):
+                result = self.server.relink.request(action[4:],data)
+            elif action == "list":
                 result = c.listing(data)
             elif action == "preview":
                 result = self.server.previews.issue(c, data.get("id"))

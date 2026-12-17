@@ -26,6 +26,7 @@ cache/
 *.fcpbundle/
 *.fcpxmld/
 *.fcpxml
+*.xml
 *.mov
 *.MOV
 *.mp4
